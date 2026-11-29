@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D照片墙</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "3D照片墙",
+  "category": "3D",
+  "description": "3D 圆柱照片墙环绕旋转，支持上传照片，相框颜色、转速与张数可调",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='8' y='22' width='16' height='26' rx='2' fill='#feca57'/><rect x='30' y='18' width='16' height='30' rx='2' fill='#feca57'/><rect x='52' y='16' width='16' height='32' rx='2' fill='#feca57'/><rect x='74' y='18' width='16' height='30' rx='2' fill='#feca57'/><rect x='96' y='22' width='16' height='26' rx='2' fill='#feca57'/></svg>",
+  "params": [
+    { "key": "spinSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 3, "unit": "档" },
+    { "key": "frameColor", "type": "color", "label": "相框颜色", "default": "#feca57" },
+    { "key": "photoCount", "type": "range", "min": 6, "max": 12, "step": 1, "default": 8, "unit": "张" },
+    { "key": "photo1", "type": "upload", "label": "上传照片", "default": "" }
+  ]
+}
+</script>
+<style>
+:root {
+  --spin-speed: 3;
+  --frame-color: #feca57;
+  --photo-count: 8;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 600px at 50% 50%, rgba(254, 202, 87, 0.12), transparent 60%),
+    linear-gradient(160deg, #15151f 0%, #0a0a14 60%, #050508 100%);
+}
+.stage {
+  position: relative;
+  width: 360px;
+  height: 360px;
+  perspective: 1400px;
+  touch-action: pan-y;
+}
+.ring {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 0; height: 0;
+  transform-style: preserve-3d;
+  animation: rotateRing calc(var(--spin-speed) * 8s) linear infinite;
+}
+@keyframes rotateRing {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
+}
+.frame {
+  position: absolute;
+  width: 120px; height: 150px;
+  margin: -75px 0 0 -60px;
+  border: 6px solid var(--frame-color);
+  border-radius: 8px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--frame-color) 28%, #1a1a24), #14141c);
+  box-shadow:
+    0 0 0 2px rgba(0,0,0,0.45),
+    0 12px 32px rgba(0,0,0,0.55),
+    0 0 26px color-mix(in srgb, var(--frame-color) 42%, transparent);
+  overflow: hidden;
+  backface-visibility: visible;
+}
+.frame img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 58%, rgba(0,0,0,0.4));
+  pointer-events: none;
+}
+.floor {
+  position: absolute;
+  left: 50%; bottom: 24px;
+  width: 320px; height: 60px;
+  margin-left: -160px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.55), transparent 70%);
+  filter: blur(8px);
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="ring" id="ring"></div>
+  <div class="floor"></div>
+</div>
+<img data-image="photo1" id="sourcePhoto" alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27120%27%20height%3D%27150%27%3E%3Crect%20width%3D%27120%27%20height%3D%27150%27%20fill%3D%27%232a2d3a%27/%3E%3Ccircle%20cx%3D%2760%27%20cy%3D%2758%27%20r%3D%2724%27%20fill%3D%27%23feca57%27%20opacity%3D%270.85%27/%3E%3C/svg%3E" style="display:none">
+<script>
+(function () {
+  var root = document.documentElement;
+  var ring = document.getElementById('ring');
+  var sourcePhoto = document.getElementById('sourcePhoto');
+  var stage = document.querySelector('.stage');
+
+  function readCount() {
+    return parseInt((getComputedStyle(root).getPropertyValue('--photo-count') || '8').trim(), 10) || 8;
+  }
+
+  function rebuild() {
+    var count = readCount();
+    ring.innerHTML = '';
+    var radius = 210;
+    for (var i = 0; i < count; i++) {
+      var angle = (360 / count) * i;
+      var frame = document.createElement('div');
+      frame.className = 'frame';
+      frame.style.transform = 'rotateY(' + angle + 'deg) translateZ(' + radius + 'px)';
+      var img = document.createElement('img');
+      img.src = sourcePhoto.src;
+      img.alt = '';
+      frame.appendChild(img);
+      ring.appendChild(frame);
+    }
+  }
+
+  rebuild();
+
+  if (typeof MutationObserver !== 'undefined') {
+    var obs = new MutationObserver(function () { rebuild(); });
+    obs.observe(sourcePhoto, { attributes: true, attributeFilter: ['src'] });
+  }
+
+  var lastCount = getComputedStyle(root).getPropertyValue('--photo-count');
+  setInterval(function () {
+    var cur = getComputedStyle(root).getPropertyValue('--photo-count');
+    if (cur !== lastCount) { lastCount = cur; rebuild(); }
+  }, 300);
+
+  // Touch / mouse drag to spin
+  var dragging = false, lastX = 0, userRot = 0, paused = false;
+  function down(x) {
+    dragging = true; lastX = x;
+    ring.style.animationPlayState = 'paused';
+    paused = true;
+  }
+  function move(x) {
+    if (!dragging) return;
+    userRot += (x - lastX) * 0.6;
+    lastX = x;
+    ring.style.transform = 'rotateY(' + userRot + 'deg)';
+  }
+  function up() {
+    if (!dragging) return;
+    dragging = false;
+    ring.style.animationPlayState = 'running';
+    ring.style.transform = '';
+    paused = false;
+  }
+  stage.addEventListener('touchstart', function (e) { down(e.touches[0].clientX); }, { passive: true });
+  stage.addEventListener('touchmove', function (e) { move(e.touches[0].clientX); }, { passive: true });
+  stage.addEventListener('touchend', up);
+  stage.addEventListener('mousedown', function (e) { down(e.clientX); });
+  window.addEventListener('mousemove', function (e) { move(e.clientX); });
+  window.addEventListener('mouseup', up);
+})();
+</script>
+</body>
+</html>

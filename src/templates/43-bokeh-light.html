@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光斑散景</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "光斑散景",
+  "category": "氛围",
+  "description": "温暖夜色中大小不一的圆形光斑漂浮闪烁，散景模糊柔美，营造梦幻浪漫氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='b' cx='50%' cy='50%'><stop offset='0' stop-color='#ffd700' stop-opacity='.95'/><stop offset='1' stop-color='#ffd700' stop-opacity='0'/></radialGradient></defs><rect width='120' height='68' fill='#1a1208'/><circle cx='24' cy='20' r='10' fill='url(#b)'/><circle cx='62' cy='34' r='14' fill='url(#b)'/><circle cx='98' cy='18' r='7' fill='url(#b)'/><circle cx='40' cy='48' r='5' fill='url(#b)'/><circle cx='84' cy='52' r='9' fill='url(#b)'/><circle cx='14' cy='56' r='4' fill='url(#b)'/></svg>",
+  "params": [
+    { "key": "bokehCount", "type": "range", "label": "光斑数量", "min": 10, "max": 40, "default": 20, "unit": "个" },
+    { "key": "bokehColor", "type": "color", "label": "光斑颜色", "default": "#ffd700" },
+    { "key": "blur", "type": "range", "label": "模糊度", "min": 10, "max": 50, "default": 25, "unit": "px" }
+  ]
+}
+</script>
+<style>
+:root{
+  --bokeh-count:20;
+  --bokeh-color:#ffd700;
+  --blur:25;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  overflow:hidden;
+  background:radial-gradient(1200px 800px at 30% 70%,#2a1a08 0%,#1a1208 55%,#0a0804 100%);
+}
+.scene{position:fixed;inset:0;overflow:hidden}
+.layer{position:absolute;inset:0}
+.bokeh{
+  position:absolute;border-radius:50%;
+  background:radial-gradient(circle at 38% 36%,
+    color-mix(in srgb,var(--bokeh-color) 92%,#fff) 0%,
+    var(--bokeh-color) 40%,
+    color-mix(in srgb,var(--bokeh-color) 30%,transparent) 80%,
+    transparent 100%);
+  filter:blur(calc(var(--blur) * 1px));
+  opacity:0;
+  animation:floatUp linear infinite, twinkle 3s ease-in-out infinite;
+  will-change:transform,opacity;
+  mix-blend-mode:screen;
+}
+@keyframes floatUp{
+  0%{transform:translate(0,0) scale(0.6)}
+  50%{transform:translate(var(--dx,0),-12vh) scale(1)}
+  100%{transform:translate(var(--dx2,0),-30vh) scale(0.7)}
+}
+@keyframes twinkle{0%,100%{opacity:.45}50%{opacity:.9}}
+.bokeh.small{filter:blur(calc(var(--blur) * 0.5px))}
+.bokeh.large{filter:blur(calc(var(--blur) * 1.4px))}
+.bg-glow{
+  position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);
+  width:80vw;height:50vh;border-radius:50%;
+  background:radial-gradient(circle, color-mix(in srgb,var(--bokeh-color) 25%,transparent) 0%, transparent 70%);
+  filter:blur(80px);
+  opacity:.5;
+  pointer-events:none;
+}
+.sparkles{
+  position:absolute;inset:0;pointer-events:none;
+  background-image:
+    radial-gradient(1px 1px at 12% 22%,rgba(255,255,255,.9),transparent 100%),
+    radial-gradient(1px 1px at 28% 56%,rgba(255,255,255,.7),transparent 100%),
+    radial-gradient(1px 1px at 44% 28%,rgba(255,255,255,.8),transparent 100%),
+    radial-gradient(1px 1px at 62% 64%,rgba(255,255,255,.6),transparent 100%),
+    radial-gradient(1px 1px at 78% 18%,rgba(255,255,255,.85),transparent 100%),
+    radial-gradient(1px 1px at 88% 48%,rgba(255,255,255,.7),transparent 100%);
+  animation:twinkle 4s ease-in-out infinite;
+}
+.hint{
+  position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;
+  color:rgba(255,255,255,.4);font-size:12px;letter-spacing:3px;pointer-events:none;
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="bg-glow"></div>
+  <div class="layer" id="layer"></div>
+  <div class="sparkles"></div>
+  <div class="hint">柔光散景 · 梦幻夜色</div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name){return getComputedStyle(root).getPropertyValue(name).trim();}
+  function clampInt(v,lo,hi,def){v=parseInt(v,10);if(!isFinite(v))v=def;return Math.max(lo,Math.min(hi,v));}
+  var count = clampInt(cssVar('--bokeh-count'),10,40,20);
+  var layer = document.getElementById('layer');
+  var frag = document.createDocumentFragment();
+  for (var i=0;i<count;i++){
+    var b = document.createElement('span');
+    var sizeClass = i%3===0 ? 'large' : (i%3===1 ? '' : 'small');
+    b.className = 'bokeh '+sizeClass;
+    var size = 40 + Math.random()*180;
+    b.style.width = size.toFixed(0)+'px';
+    b.style.height = size.toFixed(0)+'px';
+    b.style.left = (Math.random()*100).toFixed(2)+'vw';
+    b.style.top = (60 + Math.random()*60).toFixed(2)+'vh';
+    var dur = 12 + Math.random()*16;
+    b.style.animationDuration = dur.toFixed(2)+'s, '+(2.5+Math.random()*2).toFixed(2)+'s';
+    b.style.animationDelay = (-Math.random()*dur).toFixed(2)+'s, '+(-Math.random()*3).toFixed(2)+'s';
+    b.style.setProperty('--dx', (Math.random()*10-5).toFixed(2)+'vw');
+    b.style.setProperty('--dx2', (Math.random()*16-8).toFixed(2)+'vw');
+    frag.appendChild(b);
+  }
+  layer.appendChild(frag);
+})();
+</script>
+</body>
+</html>

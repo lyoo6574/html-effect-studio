@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光效按钮组</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "光效按钮组",
+  "category": "商务",
+  "description": "悬浮发光按钮组，hover 时光晕扩散，按钮颜色与发光强度可调",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='12' y='26' width='28' height='16' rx='8' fill='#7c5cff'/><rect x='46' y='26' width='28' height='16' rx='8' fill='#7c5cff'/><rect x='80' y='26' width='28' height='16' rx='8' fill='#7c5cff'/></svg>",
+  "params": [
+    { "key": "buttonColor", "type": "color", "label": "按钮颜色", "default": "#7c5cff" },
+    { "key": "glowIntensity", "type": "range", "min": 5, "max": 30, "step": 1, "default": 15, "unit": "px" },
+    { "key": "buttonCount", "type": "range", "min": 3, "max": 8, "step": 1, "default": 5, "unit": "个" }
+  ]
+}
+</script>
+<style>
+:root {
+  --button-color: #7c5cff;
+  --glow-intensity: 15;
+  --button-count: 5;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 600px at 50% 50%, rgba(124, 92, 255, 0.14), transparent 60%),
+    linear-gradient(160deg, #0e0c1f 0%, #08071a 60%, #040309 100%);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+.group {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 24px;
+  max-width: 90vw;
+}
+.btn {
+  position: relative;
+  padding: 14px 30px;
+  border: none;
+  border-radius: 30px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--button-color) 88%, #fff), var(--button-color));
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  overflow: visible;
+  transition: transform 0.25s ease, box-shadow 0.35s ease;
+  box-shadow:
+    0 0 calc(var(--glow-intensity) * 0.5px) var(--button-color),
+    0 6px 20px rgba(0,0,0,0.4);
+  animation: float 4s ease-in-out infinite;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:nth-child(2n) { animation-delay: -1.3s; }
+.btn:nth-child(3n) { animation-delay: -2.6s; }
+.btn:nth-child(4n) { animation-delay: -1.9s; }
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.btn:hover {
+  transform: translateY(-6px) scale(1.06);
+  box-shadow:
+    0 0 calc(var(--glow-intensity) * 1.8px) var(--button-color),
+    0 0 calc(var(--glow-intensity) * 3.2px) color-mix(in srgb, var(--button-color) 55%, transparent),
+    0 14px 32px rgba(0,0,0,0.5);
+}
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--button-color) 80%, #fff), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+.btn:hover::before { opacity: 0.45; }
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid var(--button-color);
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  pointer-events: none;
+}
+.btn:hover::after {
+  opacity: 0.6;
+  transform: scale(1.14);
+}
+.btn:active { transform: translateY(-2px) scale(1.02); }
+</style>
+</head>
+<body>
+<div class="group" id="group"></div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var group = document.getElementById('group');
+  var labels = ['开始', '探索', '收藏', '分享', '下载', '设置', '关于', '退出'];
+
+  function build() {
+    var count = parseInt((getComputedStyle(root).getPropertyValue('--button-count') || '5').trim(), 10) || 5;
+    group.innerHTML = '';
+    for (var i = 0; i < count; i++) {
+      var btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.type = 'button';
+      btn.textContent = labels[i % labels.length];
+      group.appendChild(btn);
+    }
+  }
+  build();
+
+  var lastCount = getComputedStyle(root).getPropertyValue('--button-count');
+  setInterval(function () {
+    var cur = getComputedStyle(root).getPropertyValue('--button-count');
+    if (cur !== lastCount) { lastCount = cur; build(); }
+  }, 400);
+})();
+</script>
+</body>
+</html>

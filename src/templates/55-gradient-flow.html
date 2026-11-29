@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>渐变文字流</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "渐变文字流",
+  "category": "文字",
+  "description": "多色渐变文字流动，颜色循环变化，流动速度与起始色可调",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g55' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#667eea'/><stop offset='0.5' stop-color='#f093fb'/><stop offset='1' stop-color='#667eea'/></linearGradient></defs><text x='60' y='44' font-size='26' font-weight='800' text-anchor='middle' fill='url(#g55)' font-family='sans-serif'>创意无限</text></svg>",
+  "params": [
+    { "key": "flowSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 4, "unit": "档" },
+    { "key": "startColor", "type": "color", "label": "起始色", "default": "#667eea" },
+    { "key": "displayText", "type": "text", "label": "显示文字", "default": "创意无限" },
+    { "key": "fontSize", "type": "range", "min": 30, "max": 100, "step": 1, "default": 60, "unit": "px" }
+  ]
+}
+</script>
+<style>
+:root {
+  --flow-speed: 4;
+  --start-color: #667eea;
+  --font-size: 60;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(800px 500px at 20% 20%, rgba(102, 126, 234, 0.18), transparent 60%),
+    radial-gradient(900px 600px at 80% 80%, rgba(240, 147, 251, 0.14), transparent 60%),
+    linear-gradient(160deg, #0d1124 0%, #07091a 60%, #04050f 100%);
+}
+.stage {
+  position: relative;
+  text-align: center;
+  padding: 20px;
+}
+.glow {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 130%; height: 240%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at center, var(--start-color), transparent 60%);
+  opacity: 0.12;
+  filter: blur(40px);
+  animation: glowPulse 5s ease-in-out infinite;
+  z-index: -1;
+  pointer-events: none;
+}
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.1; }
+  50% { opacity: 0.24; }
+}
+.flow-text {
+  font-size: calc(var(--font-size) * 1px);
+  font-weight: 900;
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  letter-spacing: 6px;
+  line-height: 1.2;
+  background: linear-gradient(
+    90deg,
+    var(--start-color) 0%,
+    #f093fb 22%,
+    #f5576c 48%,
+    #fda085 74%,
+    var(--start-color) 100%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: flow calc(var(--flow-speed) * 1.2s) linear infinite;
+  filter: drop-shadow(0 6px 26px rgba(102, 126, 234, 0.35));
+  user-select: none;
+  display: inline-block;
+}
+@keyframes flow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+.subtitle {
+  margin-top: 18px;
+  font-size: 14px;
+  letter-spacing: 8px;
+  color: rgba(255,255,255,0.32);
+  font-family: "PingFang SC", system-ui, sans-serif;
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="glow"></div>
+  <span class="flow-text" data-text="displayText">创意无限</span>
+  <div class="subtitle">GRADIENT FLOW</div>
+</div>
+</body>
+</html>

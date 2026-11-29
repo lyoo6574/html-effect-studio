@@ -2,16 +2,24 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0b10" />
   <title>HTML特效工作室 · 可视化定制平台</title>
   <link rel="stylesheet" href="src/styles.css" />
 </head>
 <body>
   <header class="app-header">
     <div class="brand">
-      <span class="brand-icon">✦</span>
-      <span class="brand-name">HTML特效工作室</span>
-      <span class="brand-sub">模板 · 可视化调整 · 一键导出</span>
+      <span class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 14L8 6L12 14L16 6L20 14" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M4 14L8 6L12 14L16 6L20 14" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.5" transform="translate(0 4) scale(1 0.6)"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <span class="brand-name">HTML特效工作室</span>
+        <span class="brand-sub">模板 · 可视化调整 · 一键导出</span>
+      </div>
     </div>
     <div class="header-actions">
       <button id="btn-export-html" class="btn btn-primary" disabled>导出 HTML</button>
@@ -24,8 +32,13 @@
 
   <main class="app-main">
     <aside class="panel panel-left">
-      <div class="search-box">
-        <input id="search-input" type="search" placeholder="搜索模板…" />
+      <div class="search-box" id="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="M21 21l-4.3-4.3"/>
+        </svg>
+        <input id="search-input" type="search" placeholder="搜索模板…" autocomplete="off" />
+        <button id="search-clear" class="search-clear" type="button" aria-label="清空搜索" title="清空">✕</button>
       </div>
       <div id="category-bar" class="category-bar"></div>
       <div id="template-list" class="template-list"></div>
@@ -33,21 +46,44 @@
 
     <section class="panel panel-center">
       <div class="preview-toolbar">
-        <span id="preview-title" class="preview-title">选择一个模板开始</span>
+        <span id="preview-title" class="preview-title empty">
+          <span class="dot"></span>
+          <span id="preview-title-text">选择一个模板开始</span>
+        </span>
       </div>
       <div class="preview-wrap">
         <iframe id="preview-iframe" title="特效预览" sandbox="allow-scripts allow-same-origin allow-pointer-lock"></iframe>
-        <div id="preview-empty" class="preview-empty">从左侧选择模板</div>
+        <div id="preview-loading" class="preview-loading">
+          <div class="spinner"></div>
+        </div>
+        <div id="preview-empty" class="preview-empty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 5h16v14H4z"/>
+              <path d="M4 9h16"/>
+              <path d="M9 14l2-2 3 3 4-4"/>
+            </svg>
+          </div>
+          <div class="empty-title">还没有选中模板</div>
+          <div class="empty-hint">从左侧模板库挑选一个，立即预览效果并可自由调整参数。</div>
+        </div>
       </div>
     </section>
 
     <aside class="panel panel-right">
       <h2 class="panel-title">参数调整</h2>
       <div id="param-panel" class="param-panel">
-        <p class="hint">选择模板后可在此调整参数</p>
+        <p class="hint">选择模板后可在此调整参数。</p>
       </div>
     </aside>
   </main>
+
+  <!-- 移动端底部固定操作栏（桌面端通过 CSS 隐藏，按钮为同一组 DOM 的镜像，由 app.js 同步状态） -->
+  <nav class="mobile-action-bar" aria-label="移动端操作">
+    <button id="m-btn-reset" class="btn btn-ghost" disabled>重置</button>
+    <button id="m-btn-export-zip" class="btn" disabled>导出 ZIP</button>
+    <button id="m-btn-export-html" class="btn btn-primary" disabled>导出 HTML</button>
+  </nav>
 
   <script type="module" src="src/app.js"></script>
 </body>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多行打字机</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "多行打字机",
+  "category": "文字",
+  "description": "多行文字依次打字输入完成后短暂停留再逐字删除循环切换，带光标闪烁，打字速度颜色内容可自定义",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%23071410'/><text x='12' y='22' font-size='12' fill='%232ed573' font-family='monospace' font-weight='600'>你好</text><rect x='34' y='14' width='2' height='11' fill='%232ed573'><animate attributeName='opacity' values='1;0;1' dur='1s' repeatCount='indefinite'/></rect><text x='12' y='40' font-size='12' fill='%232ed573' font-family='monospace' font-weight='600' opacity='.6'>我是HTML</text><text x='12' y='58' font-size='12' fill='%232ed573' font-family='monospace' font-weight='600' opacity='.25'>工作室</text></svg>",
+  "params": [
+    { "key": "typeSpeed", "type": "range", "label": "打字速度", "min": 50, "max": 300, "default": 120, "unit": "ms" },
+    { "key": "textColor", "type": "color", "label": "文字颜色", "default": "#2ed573" },
+    { "key": "content", "type": "text", "label": "内容", "default": "你好\n我是HTML特效工作室\n让创意触手可及" }
+  ]
+}
+</script>
+<style>
+:root {
+  --type-speed: 120;
+  --text-color: #2ed573;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", "PingFang SC", monospace;
+  background:
+    radial-gradient(ellipse at 50% 40%, #08161020 0%, #050d09 60%, #030704 100%),
+    #030704;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* 网格背景 */
+.grid {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(46,213,115,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(46,213,115,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  z-index: 1;
+}
+.scan {
+  position: fixed;
+  left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(46,213,115,0.25), transparent);
+  z-index: 2;
+  pointer-events: none;
+  animation: scan 6s linear infinite;
+}
+@keyframes scan {
+  0% { top: 0; }
+  100% { top: 100%; }
+}
+.terminal {
+  position: relative;
+  z-index: 3;
+  width: min(720px, 88vw);
+  padding: 28px 32px;
+  border-radius: 10px;
+  background: rgba(8,18,12,0.6);
+  border: 1px solid rgba(46,213,115,0.18);
+  box-shadow:
+    0 0 40px rgba(46,213,115,0.08),
+    inset 0 0 30px rgba(0,0,0,0.5);
+  backdrop-filter: blur(6px);
+}
+.title-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(46,213,115,0.12);
+}
+.dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+}
+.dot.r { background: #ff5f56; }
+.dot.y { background: #ffbd2e; }
+.dot.g { background: #27c93f; }
+.title-text {
+  margin-left: 10px;
+  font-size: 12px;
+  color: rgba(255,255,255,0.4);
+  letter-spacing: 2px;
+}
+.prompt-line {
+  font-size: clamp(16px, 3.6vw, 26px);
+  line-height: 1.6;
+  font-weight: 600;
+  min-height: 1.6em;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.prompt {
+  margin-right: 10px;
+  opacity: 0.8;
+}
+.cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.1em;
+  background: var(--text-color);
+  vertical-align: middle;
+  margin-left: 2px;
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 4;
+  color: rgba(255,255,255,0.3);
+  font-size: 11px;
+  letter-spacing: 4px;
+  pointer-events: none;
+  user-select: none;
+}
+</style>
+</head>
+<body>
+<div class="grid" aria-hidden="true"></div>
+<div class="scan" aria-hidden="true"></div>
+<div class="terminal">
+  <div class="title-bar">
+    <span class="dot r"></span>
+    <span class="dot y"></span>
+    <span class="dot g"></span>
+    <span class="title-text">typewriter.sh — zsh</span>
+  </div>
+  <div class="prompt-line">
+    <span class="prompt" id="prompt">&gt;</span>
+    <span id="text"></span><span class="cursor" id="cursor"></span>
+  </div>
+</div>
+<div class="hint">MULTI-LINE TYPEWRITER</div>
+<span data-text="content" style="display:none">你好
+我是HTML特效工作室
+让创意触手可及</span>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
+
+  var contentSpan = document.querySelector('[data-text="content"]');
+  var RAW = contentSpan ? contentSpan.textContent : '';
+  if (!RAW) RAW = '你好\n我是HTML特效工作室\n让创意触手可及';
+
+  // 解析多行
+  var LINES = RAW.split(/\r?\n/).filter(function (l) { return l.length > 0; });
+  if (LINES.length === 0) LINES = ['HELLO'];
+
+  var TYPE_MS = Math.max(50, Math.min(300, parseInt(cssVar('--type-speed'), 10) || 120));
+  var COLOR = cssVar('--text-color') || '#2ed573';
+
+  // 应用颜色
+  root.style.setProperty('--text-color', COLOR);
+  document.getElementById('prompt').style.color = COLOR;
+  document.getElementById('text').style.color = COLOR;
+  document.getElementById('cursor').style.background = COLOR;
+
+  var textEl = document.getElementById('text');
+  var cursorEl = document.getElementById('cursor');
+
+  // 状态机：typing -> hold -> deleting -> pause -> next line
+  var lineIdx = 0;
+  var charIdx = 0;
+  var phase = 'typing'; // typing | hold | deleting | pause
+  var phaseStart = performance.now();
+
+  // 删除速度比打字快
+  var deleteMs = TYPE_MS * 0.55;
+  var holdMs = 1400;
+  var pauseMs = 350;
+
+  function render() {
+    var cur = LINES[lineIdx] || '';
+    textEl.textContent = cur.slice(0, charIdx);
+  }
+
+  var last = performance.now();
+  function tick(now) {
+    var dt = now - last;
+    last = now;
+    var cur = LINES[lineIdx] || '';
+
+    if (phase === 'typing') {
+      if (now - phaseStart >= TYPE_MS) {
+        charIdx++;
+        render();
+        phaseStart = now;
+        if (charIdx >= cur.length) {
+          phase = 'hold';
+          phaseStart = now;
+        }
+      }
+    } else if (phase === 'hold') {
+      if (now - phaseStart >= holdMs) {
+        phase = 'deleting';
+        phaseStart = now;
+      }
+    } else if (phase === 'deleting') {
+      if (now - phaseStart >= deleteMs) {
+        charIdx--;
+        render();
+        phaseStart = now;
+        if (charIdx <= 0) {
+          phase = 'pause';
+          phaseStart = now;
+        }
+      }
+    } else if (phase === 'pause') {
+      if (now - phaseStart >= pauseMs) {
+        lineIdx = (lineIdx + 1) % LINES.length;
+        charIdx = 0;
+        phase = 'typing';
+        phaseStart = now;
+        render();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  render();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

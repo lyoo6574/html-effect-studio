@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圣诞飘雪</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "圣诞飘雪",
+  "category": "节日",
+  "description": "雪夜星空下圣诞树轮廓剪影，雪花纷飞，树上彩灯次第闪烁，温馨节日氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0a1633'/><stop offset='1' stop-color='#1b3a6b'/></linearGradient></defs><rect width='120' height='68' fill='url(#s)'/><circle cx='100' cy='12' r='5' fill='#f4f7ff'/><path d='M60 50 L48 50 L54 40 L46 40 L54 28 L48 28 L60 12 L72 28 L66 28 L74 40 L66 40 L72 50 Z' fill='#1a4a2a'/><circle cx='56' cy='38' r='1.5' fill='#ffd166'/><circle cx='64' cy='44' r='1.5' fill='#e63946'/><circle cx='60' cy='30' r='1.5' fill='#06d6a0'/><circle cx='20' cy='20' r='1' fill='#fff'/><circle cx='36' cy='28' r='1' fill='#fff'/><circle cx='90' cy='22' r='1' fill='#fff'/><circle cx='8' cy='38' r='1' fill='#fff'/><path d='M0 56 Q30 50 60 54 T120 52 L120 68 L0 68 Z' fill='#e6eefb'/></svg>",
+  "params": [
+    { "key": "snowCount", "type": "range", "label": "雪花数量", "min": 30, "max": 150, "default": 80, "unit": "片" },
+    { "key": "snowColor", "type": "color", "label": "雪花颜色", "default": "#ffffff" },
+    { "key": "greeting", "type": "text", "label": "祝福语", "default": "Merry Christmas" }
+  ]
+}
+</script>
+<style>
+:root{
+  --snow-count:80;
+  --snow-color:#ffffff;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  overflow:hidden;
+  background:radial-gradient(1200px 800px at 50% -10%,#163266 0%,#0a1633 55%,#050b1f 100%);
+}
+.scene{position:fixed;inset:0;overflow:hidden}
+.stars{
+  position:absolute;inset:0;pointer-events:none;
+  background-image:
+    radial-gradient(1.2px 1.2px at 8% 18%,rgba(255,255,255,.9),transparent 100%),
+    radial-gradient(1px 1px at 22% 42%,rgba(255,255,255,.6),transparent 100%),
+    radial-gradient(1.4px 1.4px at 36% 14%,rgba(255,255,255,.85),transparent 100%),
+    radial-gradient(1px 1px at 52% 32%,rgba(255,255,255,.55),transparent 100%),
+    radial-gradient(1.2px 1.2px at 68% 22%,rgba(255,255,255,.8),transparent 100%),
+    radial-gradient(1px 1px at 82% 48%,rgba(255,255,255,.65),transparent 100%),
+    radial-gradient(1.4px 1.4px at 92% 16%,rgba(255,255,255,.9),transparent 100%),
+    radial-gradient(1px 1px at 14% 64%,rgba(255,255,255,.55),transparent 100%);
+  animation:twinkle 4.5s ease-in-out infinite;
+}
+@keyframes twinkle{0%,100%{opacity:.65}50%{opacity:1}}
+.moon{
+  position:absolute;top:8%;right:12%;width:62px;height:62px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%,#fff,#e8eeff 60%,#b8c6e0 100%);
+  box-shadow:0 0 50px rgba(255,255,255,.45),0 0 100px rgba(180,200,255,.25);
+}
+.ground{
+  position:absolute;left:0;right:0;bottom:0;height:22vh;
+  background:linear-gradient(180deg,rgba(220,232,250,.05),rgba(220,232,250,.22) 40%,rgba(180,200,235,.5) 100%);
+  border-radius:50% 50% 0 0 / 30% 30% 0 0;
+}
+.tree{
+  position:absolute;left:50%;bottom:14vh;transform:translateX(-50%);
+  width:clamp(180px,32vw,320px);height:clamp(260px,46vw,460px);
+  pointer-events:none;
+}
+.tree svg{width:100%;height:100%;display:block;filter:drop-shadow(0 8px 20px rgba(0,0,0,.45))}
+.lights{position:absolute;inset:0}
+.light{
+  position:absolute;width:9px;height:9px;border-radius:50%;
+  opacity:0;animation:blink 2.4s ease-in-out infinite;
+  will-change:opacity,transform;
+}
+@keyframes blink{
+  0%,100%{opacity:0;transform:scale(.6)}
+  30%,70%{opacity:1;transform:scale(1.15)}
+}
+.star-top{
+  position:absolute;left:50%;top:0;transform:translate(-50%,-50%);
+  width:24px;height:24px;
+  background:#ffd166;
+  clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);
+  filter:drop-shadow(0 0 14px rgba(255,209,102,.9));
+  animation:starPulse 2.6s ease-in-out infinite;
+}
+@keyframes starPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.18)}}
+.snow{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.flake{
+  position:absolute;top:-6vh;border-radius:50%;
+  background:radial-gradient(circle at 32% 30%,var(--snow-color),color-mix(in srgb,var(--snow-color) 70%,transparent));
+  opacity:0;animation:fall linear infinite;will-change:transform,opacity;
+}
+@keyframes fall{
+  0%{transform:translate3d(0,-6vh,0) rotate(0deg);opacity:0}
+  10%{opacity:.95}
+  85%{opacity:.85}
+  100%{transform:translate3d(var(--drift,0),106vh,0) rotate(360deg);opacity:0}
+}
+.greeting{
+  position:absolute;left:50%;top:14%;transform:translateX(-50%);z-index:3;text-align:center;
+  font-size:clamp(22px,5vw,40px);font-weight:800;color:#fff;letter-spacing:2px;
+  text-shadow:0 0 24px rgba(255,209,102,.7),0 3px 12px rgba(0,0,0,.6);
+  padding:0 16px;
+}
+.greeting::after{
+  content:"";display:block;margin:10px auto 0;width:60%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,209,102,.8),transparent);
+}
+.hint{
+  position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;
+  color:rgba(255,255,255,.4);font-size:12px;letter-spacing:3px;pointer-events:none;
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="stars"></div>
+  <div class="moon"></div>
+  <div class="ground"></div>
+  <h1 class="greeting"><span data-text="greeting">Merry Christmas</span></h1>
+  <div class="tree">
+    <svg viewBox="0 0 200 280" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="tg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#1a4a2a"/>
+          <stop offset="1" stop-color="#0a2a16"/>
+        </linearGradient>
+      </defs>
+      <rect x="92" y="232" width="16" height="36" fill="#4a2f1a" rx="2"/>
+      <path d="M100 8 L70 70 L82 70 L60 110 L74 110 L48 156 L64 156 L34 210 L166 210 L136 156 L152 156 L126 110 L140 110 L118 70 L130 70 Z" fill="url(#tg)" stroke="#062812" stroke-width="1.5"/>
+    </svg>
+    <div class="star-top"></div>
+    <div class="lights" id="lights"></div>
+  </div>
+  <div class="snow" id="snow"></div>
+  <div class="hint">瑞雪兆丰年 · 岁岁平安</div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name){return getComputedStyle(root).getPropertyValue(name).trim();}
+  function clampInt(v,lo,hi,def){v=parseInt(v,10);if(!isFinite(v))v=def;return Math.max(lo,Math.min(hi,v));}
+  var count = clampInt(cssVar('--snow-count'),30,150,80);
+  var snow = document.getElementById('snow');
+  var frag = document.createDocumentFragment();
+  for (var i=0;i<count;i++){
+    var f = document.createElement('span');
+    f.className = 'flake';
+    var size = 2 + Math.random()*6;
+    f.style.width = size.toFixed(1)+'px';
+    f.style.height = size.toFixed(1)+'px';
+    f.style.left = (Math.random()*100).toFixed(2)+'vw';
+    f.style.animationDuration = (6+Math.random()*9).toFixed(2)+'s';
+    f.style.animationDelay = (-Math.random()*14).toFixed(2)+'s';
+    f.style.setProperty('--drift',(Math.random()*8-4).toFixed(2)+'vw');
+    frag.appendChild(f);
+  }
+  snow.appendChild(frag);
+
+  var lights = document.getElementById('lights');
+  var palette = ['#ff5d6c','#ffd166','#06d6a0','#4cc9f0','#f4a3ff','#fff'];
+  var positions = [
+    [50,8],[44,18],[56,18],[38,30],[50,30],[62,30],
+    [34,42],[46,42],[54,42],[66,42],[30,54],[42,54],
+    [50,54],[58,54],[70,54],[26,66],[38,66],[50,66],
+    [62,66],[74,66],[22,78],[36,78],[50,78],[64,78],[78,78],
+    [18,90],[34,90],[50,90],[66,90],[82,90]
+  ];
+  var lf = document.createDocumentFragment();
+  positions.forEach(function(p,idx){
+    var l = document.createElement('span');
+    l.className = 'light';
+    l.style.left = p[0]+'%';
+    l.style.top = p[1]+'%';
+    var c = palette[idx%palette.length];
+    l.style.background = c;
+    l.style.boxShadow = '0 0 10px '+c+',0 0 18px '+c;
+    l.style.animationDelay = (-(Math.random()*2.4)).toFixed(2)+'s';
+    l.style.animationDuration = (1.8+Math.random()*1.6).toFixed(2)+'s';
+    lf.appendChild(l);
+  });
+  lights.appendChild(lf);
+})();
+</script>
+</body>
+</html>

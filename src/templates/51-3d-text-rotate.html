@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D文字旋转</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "3D文字旋转",
+  "category": "文字",
+  "description": "文字在三维空间中绕 Y 轴持续旋转，带阴影和透视立体感，旋转速度文字颜色字体大小可自定义",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%23120726'/><g transform='translate(60 38) skewX(-18)'><text x='0' y='0' font-size='24' fill='%23ff6b9d' text-anchor='middle' font-family='Arial' font-weight='800' opacity='.95'>HELLO</text></g><text x='60' y='42' font-size='24' fill='%23ff6b9d' text-anchor='middle' font-family='Arial' font-weight='800' opacity='.4'>HELLO</text></svg>",
+  "params": [
+    { "key": "rotateSpeed", "type": "range", "label": "旋转速度", "min": 1, "max": 10, "default": 4 },
+    { "key": "textColor", "type": "color", "label": "文字颜色", "default": "#ff6b9d" },
+    { "key": "displayText", "type": "text", "label": "显示文字", "default": "HELLO" },
+    { "key": "fontSize", "type": "range", "label": "字体大小", "min": 40, "max": 120, "default": 80, "unit": "px" }
+  ]
+}
+</script>
+<style>
+:root {
+  --rotate-speed: 4;
+  --text-color: #ff6b9d;
+  --font-size: 80;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 50%, #1f0a36 0%, #0e0520 55%, #060212 100%);
+  perspective: 900px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+}
+/* 地面光圈 */
+.ground {
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  width: 60%;
+  height: 80px;
+  transform: translateX(-50%) rotateX(75deg);
+  background: radial-gradient(ellipse at center, rgba(255,107,157,0.18), transparent 70%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+.word {
+  font-family: "Arial Black", "PingFang SC", sans-serif;
+  font-weight: 900;
+  letter-spacing: 6px;
+  white-space: nowrap;
+  user-select: none;
+  will-change: transform;
+}
+.face {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center;
+  pointer-events: none;
+}
+.face.front  { transform: translate(-50%,-50%) translateZ(var(--depth)); }
+.face.back   { transform: translate(-50%,-50%) rotateY(180deg) translateZ(var(--depth)); }
+.face.left   { transform: translate(-50%,-50%) rotateY(-90deg) translateZ(var(--depth)); }
+.face.right  { transform: translate(-50%,-50%) rotateY(90deg) translateZ(var(--depth)); }
+.face.top    { transform: translate(-50%,-50%) rotateX(90deg) translateZ(var(--depth)); }
+.face.bottom { transform: translate(-50%,-50%) rotateX(-90deg) translateZ(var(--depth)); }
+.cube {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: rgba(255,255,255,0.3);
+  font-size: 11px;
+  letter-spacing: 4px;
+  pointer-events: none;
+  user-select: none;
+}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="ground" aria-hidden="true"></div>
+  <div class="cube" id="cube"></div>
+</div>
+<div class="hint">3D ROTATE</div>
+<span data-text="displayText" style="display:none">HELLO</span>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
+
+  var textSpan = document.querySelector('[data-text="displayText"]');
+  var TEXT = textSpan ? textSpan.textContent : '';
+  if (!TEXT) TEXT = 'HELLO';
+
+  var SPEED = Math.max(1, Math.min(10, parseInt(cssVar('--rotate-speed'), 10) || 4));
+  var COLOR = cssVar('--text-color') || '#ff6b9d';
+  var FONT_SIZE = Math.max(40, Math.min(120, parseInt(cssVar('--font-size'), 10) || 80));
+
+  function hexToRgb(h) {
+    h = h.replace('#', '');
+    if (h.length === 3) h = h.split('').map(function(c){return c+c;}).join('');
+    return { r: parseInt(h.slice(0,2),16), g: parseInt(h.slice(2,4),16), b: parseInt(h.slice(4,6),16) };
+  }
+  var rgb = hexToRgb(COLOR);
+
+  // 根据文字长度估算立方体深度（每个字约 fontSize * 0.7 宽）
+  var charW = FONT_SIZE * 0.7;
+  var textW = TEXT.length * charW;
+  var depth = Math.max(20, Math.min(textW * 0.18, FONT_SIZE * 0.35));
+  root.style.setProperty('--depth', depth + 'px');
+
+  var cube = document.getElementById('cube');
+  // 文字大小适配屏幕
+  function fitSize() {
+    var avail = Math.min(window.innerWidth * 0.85, window.innerHeight * 0.55);
+    var base = FONT_SIZE;
+    // 如果文字过宽则缩小
+    var projected = TEXT.length * base * 0.7;
+    if (projected > avail) {
+      base = avail / (TEXT.length * 0.7);
+    }
+    return Math.max(24, base);
+  }
+  var size = fitSize();
+  window.addEventListener('resize', function(){ size = fitSize(); applyFaces(); });
+
+  function applyFaces() {
+    cube.innerHTML = '';
+    var faces = ['front','back','left','right','top','bottom'];
+    // 不同面颜色亮度不同，制造立体感
+    var dim = {
+      front: 1, back: 0.45, left: 0.7, right: 0.6, top: 0.85, bottom: 0.35
+    };
+    faces.forEach(function (f) {
+      var el = document.createElement('div');
+      el.className = 'face ' + f;
+      var d = dim[f];
+      var c = 'rgba(' + Math.round(rgb.r*d) + ',' + Math.round(rgb.g*d) + ',' + Math.round(rgb.b*d) + ',1)';
+      el.style.color = c;
+      el.style.fontSize = size + 'px';
+      el.style.textShadow = '0 0 ' + (size*0.15) + 'px rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0.6)';
+      // 顶部和底部面文字偏转使其可读
+      if (f === 'top' || f === 'bottom') {
+        el.textContent = TEXT;
+      } else {
+        el.textContent = TEXT;
+      }
+      cube.appendChild(el);
+    });
+  }
+  applyFaces();
+
+  // 旋转
+  var angle = 0;
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(now - last, 50);
+    last = now;
+    var degPerSec = SPEED * 36; // 速度1=36°/s, 速度10=360°/s
+    angle += degPerSec * dt / 1000;
+    cube.style.transform = 'translate(-50%,-50%) rotateX(-12deg) rotateY(' + angle + 'deg)';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

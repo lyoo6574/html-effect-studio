@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>爱心塔</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "爱心塔",
+  "category": "浪漫",
+  "description": "点击屏幕，爱心从底部喷涌而起、层叠堆积成塔，浪漫告白氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='1' x2='0' y2='0'><stop offset='0' stop-color='%2324101a'/><stop offset='1' stop-color='%23080410'/></linearGradient></defs><rect width='120' height='68' fill='url(%23g)'/><path d='M60 64 C44 64 36 56 36 48 C36 42 41 38 46 40 C48 36 53 36 56 40 C58 36 62 36 64 40 C69 38 74 42 74 48 C74 56 76 64 60 64 Z' fill='%23ff4757' opacity='.95'/><path d='M48 56 C38 56 33 50 33 44 C33 39 37 36 41 38 C43 35 46 35 48 38 C49 35 52 35 53 38 C57 36 61 39 61 44 C61 50 58 56 48 56 Z' fill='%23ff6b81' opacity='.8'/><path d='M72 58 C64 58 60 53 60 48 C60 44 63 41 66 43 C67 40 70 40 71 43 C73 41 76 41 77 43 C80 41 84 44 84 48 C84 53 80 58 72 58 Z' fill='%23ff8fa3' opacity='.7'/></svg>",
+  "params": [
+    { "key": "heartCount", "type": "range", "label": "爱心数量", "min": 5, "max": 30, "default": 15, "unit": "颗" },
+    { "key": "colorPrimary", "type": "color", "label": "爱心颜色", "default": "#ff4757" },
+    { "key": "loveText", "type": "text", "label": "表白文字", "default": "爱意堆积如山" }
+  ]
+}
+</script>
+<style>
+:root {
+  --heart-count: 15;
+  --color-primary: #ff4757;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: radial-gradient(ellipse at 50% 100%, #3a1622 0%, #1a0a14 50%, #08040a 100%);
+  position: relative;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.bg-glow {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 110%, rgba(255, 71, 87, 0.18) 0%, transparent 55%);
+}
+.tower-stage {
+  position: fixed; inset: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding-bottom: 10vh;
+}
+.heart-tower {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+}
+.heart {
+  position: relative;
+  width: 48px; height: 44px;
+  margin-top: -10px;
+  animation: dropIn 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.heart::before, .heart::after {
+  content: ""; position: absolute;
+  width: 26px; height: 40px;
+  border-radius: 26px 26px 0 0;
+  background: var(--color-primary);
+  box-shadow: 0 0 14px rgba(255, 71, 87, 0.55);
+}
+.heart::before { left: 11px; transform: rotate(-45deg); transform-origin: 0 100%; }
+.heart::after  { left: 11px; transform: rotate(45deg);  transform-origin: 100% 100%; }
+.heart:nth-child(odd)  { transform: translateX(-3px) scale(0.92); }
+.heart:nth-child(even) { transform: translateX(3px)  scale(1.05); }
+@keyframes dropIn {
+  0%   { transform: translateY(-60vh) scale(0.4); opacity: 0; }
+  60%  { transform: translateY(8px)  scale(1.18); opacity: 1; }
+  100% { transform: translateY(0)    scale(1);    opacity: 1; }
+}
+.title {
+  position: fixed; top: 8vh; left: 0; right: 0; z-index: 2;
+  text-align: center; pointer-events: none;
+  color: #fff; font-size: clamp(20px, 5vw, 32px); font-weight: 700;
+  letter-spacing: 4px; text-shadow: 0 0 20px var(--color-primary), 0 2px 6px rgba(0,0,0,0.6);
+}
+.hint {
+  position: fixed; bottom: 4vh; left: 0; right: 0; z-index: 2;
+  text-align: center; pointer-events: none;
+  color: rgba(255,255,255,0.55); font-size: 13px; letter-spacing: 2px;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 0.9; } }
+.vignette {
+  position: fixed; inset: 0; z-index: 3; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.5) 100%);
+}
+@media (prefers-reduced-motion: reduce) { .heart { animation: none; } }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<div class="title"><span data-text="loveText">爱意堆积如山</span></div>
+<div class="tower-stage">
+  <div class="heart-tower" id="tower"></div>
+</div>
+<div class="hint">点击屏幕 · 堆起爱心之塔</div>
+<div class="vignette"></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var MAX = Math.max(5, parseInt(cssVar('--heart-count'), 10) || 15);
+  var COLOR = cssVar('--color-primary') || '#ff4757';
+  root.style.setProperty('--color-primary', COLOR);
+
+  var tower = document.getElementById('tower');
+  var count = 0;
+
+  function addHeart() {
+    if (count >= MAX) {
+      // 塔满后整体倒下重置
+      var olds = tower.querySelectorAll('.heart');
+      olds.forEach(function (el, i) {
+        setTimeout(function () {
+          el.style.transition = 'transform 0.6s ease-in, opacity 0.6s';
+          el.style.transform = 'translate(' + ((i % 2 ? 1 : -1) * (60 + i * 8)) + 'px, 40px) rotate(' + (i % 2 ? 80 : -80) + 'deg) scale(0.3)';
+          el.style.opacity = '0';
+        }, i * 30);
+      });
+      setTimeout(function () {
+        tower.innerHTML = '';
+        count = 0;
+        addHeart();
+      }, olds.length * 30 + 700);
+      return;
+    }
+    var h = document.createElement('div');
+    h.className = 'heart';
+    h.style.setProperty('--color-primary', COLOR);
+    var scale = 0.85 + Math.random() * 0.4;
+    h.style.transform = 'translateX(' + ((Math.random() - 0.5) * 6) + 'px) scale(' + scale + ')';
+    tower.appendChild(h);
+    count++;
+  }
+
+  function tap(e) {
+    e.preventDefault();
+    addHeart();
+  }
+  window.addEventListener('click', tap);
+  window.addEventListener('touchstart', tap, { passive: false });
+
+  // 启动时连续堆几颗
+  var i = 0;
+  function autoStart() {
+    if (i >= 3) return;
+    addHeart();
+    i++;
+    setTimeout(autoStart, 350);
+  }
+  autoStart();
+})();
+</script>
+</body>
+</html>

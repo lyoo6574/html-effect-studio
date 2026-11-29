@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>弹球物理碰撞</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "弹球物理碰撞",
+  "category": "互动",
+  "description": "多个彩色弹性小球在画布内自由弹跳，受重力影响并与边界碰撞反弹，点击或触摸任意位置可投放新球，球数颜色重力可自定义",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%230a0f1c'/><g><circle cx='20' cy='20' r='7' fill='%23ff6b6b'/><circle cx='55' cy='38' r='6' fill='%23feca57'/><circle cx='92' cy='18' r='7' fill='%2348dbfb'/><circle cx='36' cy='52' r='5' fill='%235f27cd'/><circle cx='78' cy='52' r='6' fill='%231dd1a1'/></g><g stroke='%23ffffff' stroke-opacity='.15' stroke-width='1'><line x1='0' y1='66' x2='120' y2='66'/></g></svg>",
+  "params": [
+    { "key": "ballCount", "type": "range", "label": "球数量", "min": 3, "max": 15, "default": 6, "unit": "个" },
+    { "key": "ballColor", "type": "color", "label": "球颜色", "default": "#ff6b6b" },
+    { "key": "gravity", "type": "range", "label": "重力", "min": 5, "max": 30, "default": 15 }
+  ]
+}
+</script>
+<style>
+:root {
+  --ball-count: 6;
+  --ball-color: #ff6b6b;
+  --gravity: 15;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: radial-gradient(ellipse at 50% 30%, #141a2e 0%, #0a0f1c 60%, #050810 100%);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+  cursor: crosshair;
+}
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: rgba(255,255,255,0.3);
+  font-size: 11px;
+  letter-spacing: 4px;
+  pointer-events: none;
+  user-select: none;
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="hint">点击添加新球 · TAP TO ADD</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
+
+  var INIT_COUNT = Math.max(3, Math.min(15, parseInt(cssVar('--ball-count'), 10) || 6));
+  var COLOR = cssVar('--ball-color') || '#ff6b6b';
+  var GRAV = Math.max(5, Math.min(30, parseInt(cssVar('--gravity'), 10) || 15));
+
+  function hexToRgb(h) {
+    h = h.replace('#', '');
+    if (h.length === 3) h = h.split('').map(function(c){return c+c;}).join('');
+    return { r: parseInt(h.slice(0,2),16), g: parseInt(h.slice(2,4),16), b: parseInt(h.slice(4,6),16) };
+  }
+  var baseRgb = hexToRgb(COLOR);
+
+  // 调色板：以用户色为主，搭配相近色
+  function colorVariant(i) {
+    var palette = [
+      COLOR,
+      'hsl(' + (rgbToHsl(baseRgb.r, baseRgb.g, baseRgb.b) * 360) + ',80%,62%)',
+      '#feca57',
+      '#48dbfb',
+      '#1dd1a1',
+      '#5f27cd',
+      '#ff9ff3',
+      '#54a0ff'
+    ];
+    return palette[i % palette.length];
+  }
+  function rgbToHsl(r, g, b) {
+    r/=255; g/=255; b/=255;
+    var max=Math.max(r,g,b), min=Math.min(r,g,b);
+    var h,s,l=(max+min)/2;
+    if(max===min){ h=0; s=0; }
+    else {
+      var d = max - min;
+      s = l > 0.5 ? d/(2-max-min) : d/(max+min);
+      switch(max){
+        case r: h=(g-b)/d + (g<b?6:0); break;
+        case g: h=(b-r)/d + 2; break;
+        case b: h=(r-g)/d + 4; break;
+      }
+      h/=6;
+    }
+    return h;
+  }
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var balls = [];
+  function Ball(x, y, colorIdx) {
+    this.x = x;
+    this.y = y;
+    this.vx = (Math.random() - 0.5) * 8;
+    this.vy = (Math.random() - 0.5) * 6;
+    this.r = 14 + Math.random() * 18;
+    this.color = colorVariant(colorIdx);
+    this.colorIdx = colorIdx;
+    this.squash = 1;
+  }
+  Ball.prototype.update = function (dt) {
+    this.vy += GRAV * dt;
+    // 空气阻力
+    this.vx *= 0.999;
+    this.vy *= 0.999;
+    this.x += this.vx * dt * 60;
+    this.y += this.vy * dt * 60;
+
+    var bounce = 0.82;
+    if (this.x - this.r < 0) { this.x = this.r; this.vx = -this.vx * bounce; this.squash = 0.7; }
+    if (this.x + this.r > W) { this.x = W - this.r; this.vx = -this.vx * bounce; this.squash = 0.7; }
+    if (this.y - this.r < 0) { this.y = this.r; this.vy = -this.vy * bounce; this.squash = 0.7; }
+    if (this.y + this.r > H) {
+      this.y = H - this.r;
+      this.vy = -this.vy * bounce;
+      // 摩擦
+      this.vx *= 0.95;
+      if (Math.abs(this.vy) > 1.5) this.squash = 0.65;
+    }
+    // squash 恢复
+    this.squash += (1 - this.squash) * 0.18;
+  };
+
+  // 球间碰撞
+  function collide(a, b) {
+    var dx = b.x - a.x;
+    var dy = b.y - a.y;
+    var dist = Math.sqrt(dx*dx + dy*dy);
+    var minD = a.r + b.r;
+    if (dist < minD && dist > 0) {
+      var overlap = (minD - dist) / 2;
+      var nx = dx / dist;
+      var ny = dy / dist;
+      a.x -= nx * overlap;
+      a.y -= ny * overlap;
+      b.x += nx * overlap;
+      b.y += ny * overlap;
+      // 简单弹性碰撞（等质量近似）
+      var dvx = b.vx - a.vx;
+      var dvy = b.vy - a.vy;
+      var dot = dvx * nx + dvy * ny;
+      if (dot < 0) {
+        a.vx += dot * nx;
+        a.vy += dot * ny;
+        b.vx -= dot * nx;
+        b.vy -= dot * ny;
+      }
+    }
+  }
+
+  function addBall(x, y) {
+    if (balls.length >= 40) balls.shift(); // 上限保护
+    var idx = balls.length;
+    balls.push(new Ball(x, y, idx));
+  }
+
+  // 初始化球
+  function initBalls() {
+    balls = [];
+    for (var i = 0; i < INIT_COUNT; i++) {
+      addBall(W * (0.2 + Math.random() * 0.6), H * 0.3 + Math.random() * 40);
+    }
+  }
+  initBalls();
+
+  // 触摸/点击添加球
+  function onTap(e) {
+    if (e.preventDefault) e.preventDefault();
+    var p = (e.touches && e.touches[0]) || e;
+    var rect = canvas.getBoundingClientRect();
+    var x = p.clientX - rect.left;
+    var y = p.clientY - rect.top;
+    addBall(x, y);
+  }
+  canvas.addEventListener('click', onTap);
+  canvas.addEventListener('touchstart', onTap, { passive: false });
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(now - last, 40) / 1000;
+    last = now;
+
+    // 渐隐拖尾
+    ctx.fillStyle = 'rgba(10,15,28,0.25)';
+    ctx.fillRect(0, 0, W, H);
+
+    // 物理更新
+    for (var i = 0; i < balls.length; i++) {
+      balls[i].update(dt);
+    }
+    // 碰撞两两检测
+    for (var a = 0; a < balls.length; a++) {
+      for (var b = a + 1; b < balls.length; b++) {
+        collide(balls[a], balls[b]);
+      }
+    }
+
+    // 绘制
+    for (var k = 0; k < balls.length; k++) {
+      var ball = balls[k];
+      var stretch = 2 - ball.squash;
+      ctx.save();
+      ctx.translate(ball.x, ball.y);
+      ctx.scale(ball.squash, stretch);
+
+      // 阴影
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.arc(2, 2, ball.r, 0, 6.283);
+      ctx.fill();
+
+      // 主体径向渐变
+      var grad = ctx.createRadialGradient(-ball.r*0.3, -ball.r*0.3, ball.r*0.1, 0, 0, ball.r);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.25, ball.color);
+      grad.addColorStop(1, shade(ball.color, -0.35));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, ball.r, 0, 6.283);
+      ctx.fill();
+
+      // 高光
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath();
+      ctx.arc(-ball.r*0.35, -ball.r*0.35, ball.r*0.18, 0, 6.283);
+      ctx.fill();
+
+      ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function shade(color, amt) {
+    if (color.indexOf('hsl') === 0) {
+      // 简化处理
+      return color.replace(')', ',' + (1 + amt) + ')').replace('hsl', 'hsla');
+    }
+    var h = color.replace('#','');
+    if (h.length === 3) h = h.split('').map(function(c){return c+c;}).join('');
+    var r = parseInt(h.slice(0,2),16);
+    var g = parseInt(h.slice(2,4),16);
+    var b = parseInt(h.slice(4,6),16);
+    r = Math.max(0, Math.min(255, Math.round(r * (1 + amt))));
+    g = Math.max(0, Math.min(255, Math.round(g * (1 + amt))));
+    b = Math.max(0, Math.min(255, Math.round(b * (1 + amt))));
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

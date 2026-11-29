@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>极光波浪</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "极光波浪",
+  "category": "氛围",
+  "description": "深邃夜空下多色极光波浪流动渐变，宛若北极天幕，色彩柔美静谧",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='a' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#00ff88'/><stop offset='.5' stop-color='#00b3ff'/><stop offset='1' stop-color='#9b5de5'/></linearGradient></defs><rect width='120' height='68' fill='#040b1a'/><path d='M0 40 Q20 20 40 32 T80 28 T120 36 L120 68 L0 68 Z' fill='url(#a)' opacity='.85'/><path d='M0 50 Q24 30 48 44 T96 40 T120 48 L120 68 L0 68 Z' fill='url(#a)' opacity='.5'/><circle cx='100' cy='10' r='1.5' fill='#fff'/><circle cx='30' cy='14' r='1' fill='#fff'/></svg>",
+  "params": [
+    { "key": "waveCount", "type": "range", "label": "波浪数量", "min": 2, "max": 6, "default": 3, "unit": "层" },
+    { "key": "colorPrimary", "type": "color", "label": "主色调", "default": "#00ff88" },
+    { "key": "flowSpeed", "type": "range", "label": "流动速度", "min": 1, "max": 10, "default": 5, "unit": "级" }
+  ]
+}
+</script>
+<style>
+:root{
+  --wave-count:3;
+  --color-primary:#00ff88;
+  --flow-speed:5;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  overflow:hidden;
+  background:radial-gradient(1200px 800px at 50% -10%,#0a1a2e 0%,#040b1a 55%,#02060f 100%);
+}
+.scene{position:fixed;inset:0;overflow:hidden}
+.stars{
+  position:absolute;inset:0;pointer-events:none;
+  background-image:
+    radial-gradient(1.2px 1.2px at 10% 18%,rgba(255,255,255,.9),transparent 100%),
+    radial-gradient(1px 1px at 24% 38%,rgba(255,255,255,.6),transparent 100%),
+    radial-gradient(1.4px 1.4px at 38% 12%,rgba(255,255,255,.85),transparent 100%),
+    radial-gradient(1px 1px at 56% 28%,rgba(255,255,255,.55),transparent 100%),
+    radial-gradient(1.2px 1.2px at 70% 18%,rgba(255,255,255,.8),transparent 100%),
+    radial-gradient(1px 1px at 84% 44%,rgba(255,255,255,.65),transparent 100%),
+    radial-gradient(1.4px 1.4px at 92% 14%,rgba(255,255,255,.9),transparent 100%),
+    radial-gradient(1px 1px at 16% 56%,rgba(255,255,255,.55),transparent 100%),
+    radial-gradient(1.2px 1.2px at 64% 52%,rgba(255,255,255,.7),transparent 100%);
+  animation:twinkle 5s ease-in-out infinite;
+}
+@keyframes twinkle{0%,100%{opacity:.55}50%{opacity:.9}}
+.aurora-svg{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  filter:blur(2px);
+}
+.aurora-svg .wave{
+  mix-blend-mode:screen;
+  transform-origin:center;
+  animation-name:flow;
+  animation-duration:calc(20s / var(--flow-speed));
+  animation-timing-function:ease-in-out;
+  animation-iteration-count:infinite;
+  animation-direction:alternate;
+}
+@keyframes flow{
+  0%{transform:translateX(-4%) skewX(-3deg)}
+  100%{transform:translateX(4%) skewX(3deg)}
+}
+.glow{
+  position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);
+  width:60vw;height:30vh;border-radius:50%;
+  background:radial-gradient(circle, color-mix(in srgb,var(--color-primary) 40%,transparent) 0%, transparent 70%);
+  filter:blur(60px);
+  opacity:.4;
+  pointer-events:none;
+  animation:flow calc(18s / var(--flow-speed)) ease-in-out infinite alternate;
+}
+.hint{
+  position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;
+  color:rgba(255,255,255,.4);font-size:12px;letter-spacing:3px;pointer-events:none;
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="stars"></div>
+  <div class="glow"></div>
+  <svg class="aurora-svg" id="auroraSvg" viewBox="0 0 1200 800" preserveAspectRatio="none"></svg>
+  <div class="hint">极光天幕 · 静谧夜空</div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name){return getComputedStyle(root).getPropertyValue(name).trim();}
+  function clampInt(v,lo,hi,def){v=parseInt(v,10);if(!isFinite(v))v=def;return Math.max(lo,Math.min(hi,v));}
+  var waveCount = clampInt(cssVar('--wave-count'),2,6,3);
+  var primary = cssVar('--color-primary') || '#00ff88';
+
+  function hexToHsl(hex){
+    var m = hex.replace('#','').match(/^([0-9a-f]{6}|[0-9a-f]{3})$/i);
+    if (!m) return {h:160,s:100,l:50};
+    var s = m[1];
+    if (s.length===3) s = s[0]+s[0]+s[1]+s[1]+s[2]+s[2];
+    var r=parseInt(s.slice(0,2),16)/255,g=parseInt(s.slice(2,4),16)/255,b=parseInt(s.slice(4,6),16)/255;
+    var max=Math.max(r,g,b),min=Math.min(r,g,b);
+    var l=(max+min)/2,h=0,sat=0;
+    if (max!==min){
+      var d=max-min;
+      sat = l>0.5 ? d/(2-max-min) : d/(max+min);
+      switch(max){
+        case r: h=(g-b)/d+(g<b?6:0); break;
+        case g: h=(b-r)/d+2; break;
+        case b: h=(r-g)/d+4; break;
+      }
+      h*=60;
+    }
+    return {h:h,s:sat*100,l:l*100};
+  }
+  var baseHsl = hexToHsl(primary);
+
+  var svg = document.getElementById('auroraSvg');
+  var W=1200, H=800;
+
+  // Build wave paths
+  function buildPath(offsetY, amp, freq, phase){
+    var pts = [];
+    var segments = 24;
+    for (var i=0;i<=segments;i++){
+      var x = (i/segments)*W;
+      var y = offsetY + Math.sin(i*freq+phase)*amp + Math.sin(i*freq*0.5+phase*0.7)*amp*0.4;
+      pts.push(x.toFixed(1)+','+y.toFixed(1));
+    }
+    return 'M'+pts[0]+' L'+pts.slice(1).join(' L')+' L'+W+','+H+' L0,'+H+' Z';
+  }
+
+  for (var w=0;w<waveCount;w++){
+    var offsetY = 200 + w*80;
+    var amp = 60 + w*20;
+    var freq = 0.5 + w*0.15;
+    var phase = w*1.2;
+    var hue1 = (baseHsl.h + w*40) % 360;
+    var hue2 = (baseHsl.h + w*40 + 60) % 360;
+    var sat = Math.max(60, baseHsl.s);
+    var lit = Math.min(70, Math.max(45, baseHsl.l));
+
+    var grad = document.createElementNS('http://www.w3.org/2000/svg','linearGradient');
+    var gid = 'g'+w;
+    grad.setAttribute('id',gid);
+    grad.setAttribute('x1','0');grad.setAttribute('y1','0');
+    grad.setAttribute('x2','1');grad.setAttribute('y2','1');
+    var s1 = document.createElementNS('http://www.w3.org/2000/svg','stop');
+    s1.setAttribute('offset','0');
+    s1.setAttribute('stop-color','hsl('+hue1+','+sat+'%,'+lit+'%)');
+    var s2 = document.createElementNS('http://www.w3.org/2000/svg','stop');
+    s2.setAttribute('offset','.5');
+    s2.setAttribute('stop-color','hsl('+hue2+','+sat+'%,'+lit+'%)');
+    var s3 = document.createElementNS('http://www.w3.org/2000/svg','stop');
+    s3.setAttribute('offset','1');
+    s3.setAttribute('stop-color','hsl('+hue1+','+sat+'%,'+(lit-10)+'%)');
+    grad.appendChild(s1);grad.appendChild(s2);grad.appendChild(s3);
+    var defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS('http://www.w3.org/2000/svg','defs'),svg.firstChild);
+    defs.appendChild(grad);
+
+    var path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', buildPath(offsetY, amp, freq, phase));
+    path.setAttribute('fill','url(#'+gid+')');
+    path.setAttribute('opacity', (0.55 - w*0.06).toFixed(2));
+    path.classList.add('wave');
+    path.style.animationDelay = (-w*1.5).toFixed(2)+'s';
+    path.dataset.offsetY = offsetY;
+    path.dataset.amp = amp;
+    path.dataset.freq = freq;
+    path.dataset.phase = phase;
+    svg.appendChild(path);
+  }
+
+  // Animate waves morphing
+  var startTime = performance.now();
+  function animate(now){
+    var t = (now - startTime) / 1000;
+    var waves = svg.querySelectorAll('.wave');
+    waves.forEach(function(p, idx){
+      var phase = parseFloat(p.dataset.phase) + t*0.6*(1+idx*0.2);
+      var amp = parseFloat(p.dataset.amp);
+      var freq = parseFloat(p.dataset.freq);
+      var offsetY = parseFloat(p.dataset.offsetY);
+      p.setAttribute('d', buildPath(offsetY, amp, freq, phase));
+    });
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

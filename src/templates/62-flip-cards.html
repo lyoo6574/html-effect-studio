@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>翻转卡片</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "翻转卡片",
+  "category": "商务",
+  "description": "点击翻转卡片，正面问题背面答案，CSS 3D 翻转动画流畅",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='14' y='14' width='40' height='40' rx='6' fill='#ff9ff3'/><rect x='66' y='14' width='40' height='40' rx='6' fill='#ff9ff3' opacity='0.5'/><text x='34' y='40' font-size='16' fill='#ffffff' text-anchor='middle' font-family='sans-serif' font-weight='bold'>?</text><text x='86' y='40' font-size='16' fill='#ffffff' text-anchor='middle' font-family='sans-serif' font-weight='bold'>!</text></svg>",
+  "params": [
+    { "key": "cardColor", "type": "color", "label": "卡片颜色", "default": "#ff9ff3" },
+    { "key": "flipSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 5, "unit": "档" },
+    { "key": "frontText", "type": "text", "label": "正面文字", "default": "点击翻转" }
+  ]
+}
+</script>
+<style>
+:root {
+  --card-color: #ff9ff3;
+  --flip-speed: 5;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 600px at 50% 50%, rgba(255, 159, 243, 0.14), transparent 60%),
+    linear-gradient(160deg, #1a0f1f 0%, #0e0814 60%, #060309 100%);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 130px);
+  gap: 18px;
+  padding: 20px;
+}
+.card {
+  width: 130px; height: 170px;
+  perspective: 800px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.inner {
+  position: relative;
+  width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transition: transform calc(var(--flip-speed) * 0.12s) cubic-bezier(.4,.1,.2,1);
+}
+.card.flipped .inner { transform: rotateY(180deg); }
+.face {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+}
+.face.front {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--card-color) 88%, #fff), var(--card-color));
+  color: #fff;
+}
+.face.front .q {
+  font-size: 38px;
+  font-weight: 900;
+  margin-bottom: 8px;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.25);
+}
+.face.front .label {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.95;
+  letter-spacing: 1px;
+}
+.face.back {
+  transform: rotateY(180deg);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--card-color) 55%, #000), color-mix(in srgb, var(--card-color) 38%, #000));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+.hint {
+  position: absolute;
+  bottom: 8px;
+  font-size: 10px;
+  opacity: 0.6;
+  letter-spacing: 1px;
+}
+</style>
+</head>
+<body>
+<span data-text="frontText" id="frontTextSource" style="display:none">点击翻转</span>
+<div class="grid" id="grid"></div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var grid = document.getElementById('grid');
+  var source = document.getElementById('frontTextSource');
+  var qa = [
+    { q: 'Q1', a: '点击即可翻转查看答案' },
+    { q: 'Q2', a: '再次点击返回问题面' },
+    { q: 'Q3', a: '适合做问答与记忆卡片' },
+    { q: 'Q4', a: '3D 翻转动画流畅自然' },
+    { q: 'Q5', a: '颜色与翻转速度可调' },
+    { q: 'Q6', a: '移动端触摸同样支持' }
+  ];
+
+  function build() {
+    var frontText = source.textContent || '点击翻转';
+    grid.innerHTML = '';
+    qa.forEach(function (item) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML =
+        '<div class="inner">' +
+          '<div class="face front">' +
+            '<div class="q">' + item.q + '</div>' +
+            '<div class="label">' + frontText + '</div>' +
+            '<div class="hint">TAP</div>' +
+          '</div>' +
+          '<div class="face back">' +
+            '<div>' + item.a + '</div>' +
+            '<div class="hint">TAP</div>' +
+          '</div>' +
+        '</div>';
+      (function (el) {
+        var toggle = function () { el.classList.toggle('flipped'); };
+        el.addEventListener('click', toggle);
+        el.addEventListener('touchend', function (e) { e.preventDefault(); toggle(); });
+      })(card);
+      grid.appendChild(card);
+    });
+  }
+  build();
+
+  if (typeof MutationObserver !== 'undefined') {
+    var obs = new MutationObserver(function () { build(); });
+    obs.observe(source, { childList: true, characterData: true, subtree: true });
+  }
+})();
+</script>
+</body>
+</html>

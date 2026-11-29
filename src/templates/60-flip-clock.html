@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>翻页时钟</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "翻页时钟",
+  "category": "商务",
+  "description": "翻页式倒计时时钟，CSS 3D 翻转动画，数字与背景色可调",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='18' y='16' width='30' height='36' rx='3' fill='#1a1a2e'/><rect x='54' y='16' width='30' height='36' rx='3' fill='#1a1a2e'/><text x='33' y='42' font-size='22' fill='#ff6b6b' text-anchor='middle' font-family='sans-serif' font-weight='bold'>6</text><text x='69' y='42' font-size='22' fill='#ff6b6b' text-anchor='middle' font-family='sans-serif' font-weight='bold'>0</text></svg>",
+  "params": [
+    { "key": "numberColor", "type": "color", "label": "数字颜色", "default": "#ff6b6b" },
+    { "key": "bgColor", "type": "color", "label": "背景色", "default": "#1a1a2e" },
+    { "key": "countdownSeconds", "type": "range", "min": 10, "max": 120, "step": 1, "default": 60, "unit": "秒" }
+  ]
+}
+</script>
+<style>
+:root {
+  --number-color: #ff6b6b;
+  --bg-color: #1a1a2e;
+  --countdown-seconds: 60;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 600px at 50% 50%, rgba(255, 107, 107, 0.12), transparent 60%),
+    linear-gradient(160deg, #0a0a18 0%, #050510 100%);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 34px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--bg-color) 80%, #000), color-mix(in srgb, var(--bg-color) 58%, #000));
+  box-shadow: 0 24px 64px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.group { position: relative; }
+.digit {
+  position: relative;
+  width: 66px; height: 96px;
+  perspective: 320px;
+}
+.flip {
+  position: relative;
+  width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(.45,.05,.25,1);
+  transform: rotateX(0deg);
+}
+.flip.flipped { transform: rotateX(-180deg); }
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 60px;
+  font-weight: 800;
+  color: var(--number-color);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg-color) 88%, #fff 8%) 0%,
+    var(--bg-color) 50%,
+    color-mix(in srgb, var(--bg-color) 80%, #000) 100%);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06), 0 6px 16px rgba(0,0,0,0.45);
+}
+.face.back { transform: rotateX(180deg); }
+.face::after {
+  content: "";
+  position: absolute;
+  left: 8px; right: 8px; top: 50%;
+  height: 1px;
+  background: rgba(0,0,0,0.5);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.04);
+}
+.sep {
+  font-size: 48px;
+  font-weight: 800;
+  color: var(--number-color);
+  opacity: 0.7;
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  50% { opacity: 0.15; }
+}
+.glabel {
+  position: absolute;
+  bottom: -22px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: #6f7a92;
+  letter-spacing: 2px;
+}
+</style>
+</head>
+<body>
+<div class="clock">
+  <div class="group">
+    <div class="digit" id="d-min"><div class="flip"><div class="face front">0</div><div class="face back">0</div></div></div>
+    <div class="glabel">分</div>
+  </div>
+  <div class="sep">:</div>
+  <div class="group">
+    <div class="digit" id="d-st"><div class="flip"><div class="face front">0</div><div class="face back">0</div></div></div>
+  </div>
+  <div class="group">
+    <div class="digit" id="d-so"><div class="flip"><div class="face front">0</div><div class="face back">0</div></div></div>
+    <div class="glabel">秒</div>
+  </div>
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var digits = {
+    min: document.getElementById('d-min'),
+    st: document.getElementById('d-st'),
+    so: document.getElementById('d-so')
+  };
+
+  function setDigit(digitEl, newVal) {
+    newVal = String(newVal);
+    var flip = digitEl.querySelector('.flip');
+    var front = digitEl.querySelector('.front');
+    var back = digitEl.querySelector('.back');
+    if (front.textContent === newVal) return;
+    back.textContent = newVal;
+    flip.classList.add('flipped');
+    setTimeout(function () {
+      flip.style.transition = 'none';
+      front.textContent = newVal;
+      flip.classList.remove('flipped');
+      void flip.offsetWidth;
+      flip.style.transition = '';
+    }, 580);
+  }
+
+  function getInitial() {
+    return parseInt((getComputedStyle(root).getPropertyValue('--countdown-seconds') || '60').trim(), 10) || 60;
+  }
+
+  function render(totalSec) {
+    if (totalSec < 0) totalSec = 0;
+    var mins = Math.floor(totalSec / 60);
+    var secs = totalSec % 60;
+    setDigit(digits.min, mins);
+    setDigit(digits.st, Math.floor(secs / 10));
+    setDigit(digits.so, secs % 10);
+  }
+
+  var remaining = getInitial();
+  render(remaining);
+
+  setInterval(function () {
+    remaining--;
+    if (remaining < 0) remaining = getInitial();
+    render(remaining);
+  }, 1000);
+
+  var lastSec = getComputedStyle(root).getPropertyValue('--countdown-seconds');
+  setInterval(function () {
+    var cur = getComputedStyle(root).getPropertyValue('--countdown-seconds');
+    if (cur !== lastSec) { lastSec = cur; remaining = getInitial(); render(remaining); }
+  }, 400);
+})();
+</script>
+</body>
+</html>

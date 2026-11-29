@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>玫瑰绽放</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "玫瑰绽放",
+  "category": "浪漫",
+  "description": "玫瑰花从花苞缓缓展开层层花瓣，最终绽放成完整花朵，浪漫表白氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='g' cx='0.5' cy='0.5' r='0.7'><stop offset='0' stop-color='%23ffeaee'/><stop offset='0.5' stop-color='%23e74c3c'/><stop offset='1' stop-color='%237d1f17'/></radialGradient></defs><rect width='120' height='68' fill='%23140508'/><path d='M60 34 m-18 0 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0' fill='url(%23g)'/><path d='M60 34 m-11 0 a11 11 0 1 0 22 0 a11 11 0 1 0 -22 0' fill='%23c0392b' opacity='.8'/><path d='M60 34 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0' fill='%237d1f17'/><path d='M60 50 Q58 58 60 64 Q62 58 60 50' stroke='%2327ae60' stroke-width='2' fill='none'/></svg>",
+  "params": [
+    { "key": "bloomSpeed", "type": "range", "label": "绽放速度", "min": 1, "max": 10, "default": 5, "unit": "级" },
+    { "key": "colorPrimary", "type": "color", "label": "花朵颜色", "default": "#e74c3c" },
+    { "key": "wishText", "type": "text", "label": "祝福文字", "default": "送你一朵玫瑰花" }
+  ]
+}
+</script>
+<style>
+:root {
+  --bloom-speed: 5;
+  --color-primary: #e74c3c;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(231, 76, 60, 0.18) 0%, transparent 55%),
+    linear-gradient(160deg, #2a0810 0%, #1a0508 50%, #0a0204 100%);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  position: relative;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.scene {
+  position: relative; width: min(380px, 80vw); height: min(380px, 80vw);
+  display: flex; align-items: center; justify-content: center;
+}
+.rose {
+  position: relative; width: 220px; height: 220px;
+  transform-style: preserve-3d;
+}
+.petal {
+  position: absolute; left: 50%; top: 50%;
+  width: 80px; height: 110px;
+  margin-left: -40px; margin-top: -55px;
+  border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255,255,255,0.4), transparent 55%),
+    radial-gradient(ellipse at 50% 100%, var(--color-primary), color-mix(in srgb, var(--color-primary) 60%, #2a0408) 95%);
+  box-shadow: 0 0 18px rgba(231, 76, 60, 0.35);
+  transform-origin: 50% 100%;
+  transform: scale(0) rotate(0deg);
+  opacity: 0;
+  transition: transform 1.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.8s ease;
+}
+.petal.layer1 { width: 110px; height: 140px; margin-left: -55px; margin-top: -70px; z-index: 1; }
+.petal.layer2 { width: 90px; height: 120px;  margin-left: -45px; margin-top: -60px; z-index: 2; }
+.petal.layer3 { width: 70px; height: 95px;   margin-left: -35px; margin-top: -48px; z-index: 3; }
+.petal.layer4 { width: 50px; height: 70px;   margin-left: -25px; margin-top: -35px; z-index: 4; }
+.petal.layer5 { width: 32px; height: 46px;   margin-left: -16px; margin-top: -23px; z-index: 5;
+  background: radial-gradient(ellipse at 50% 100%, var(--color-primary), color-mix(in srgb, var(--color-primary) 50%, #2a0408));
+}
+.center {
+  position: absolute; left: 50%; top: 50%; z-index: 6;
+  width: 18px; height: 18px; margin-left: -9px; margin-top: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--color-primary) 70%, #ffd9d0), color-mix(in srgb, var(--color-primary) 40%, #2a0408));
+  box-shadow: 0 0 16px rgba(231, 76, 60, 0.7);
+  transform: scale(0); opacity: 0;
+  transition: transform 1s ease 0.4s, opacity 0.6s ease 0.4s;
+}
+.rose.bloom .layer1 { transform: scale(1) rotate(0deg);   opacity: 1; transition-delay: 0s;   }
+.rose.bloom .layer2 { transform: scale(1) rotate(36deg);  opacity: 1; transition-delay: 0.2s; }
+.rose.bloom .layer3 { transform: scale(1) rotate(72deg);  opacity: 1; transition-delay: 0.4s; }
+.rose.bloom .layer4 { transform: scale(1) rotate(108deg); opacity: 1; transition-delay: 0.6s; }
+.rose.bloom .layer5 { transform: scale(1) rotate(144deg); opacity: 1; transition-delay: 0.8s; }
+.rose.bloom .center { transform: scale(1); opacity: 1; }
+
+/* 多瓣同层旋转分布 */
+.rose.bloom .petal.layer1:nth-of-type(2) { transform: scale(1) rotate(60deg); }
+.rose.bloom .petal.layer1:nth-of-type(3) { transform: scale(1) rotate(120deg); }
+.rose.bloom .petal.layer1:nth-of-type(4) { transform: scale(1) rotate(180deg); }
+.rose.bloom .petal.layer1:nth-of-type(5) { transform: scale(1) rotate(240deg); }
+.rose.bloom .petal.layer1:nth-of-type(6) { transform: scale(1) rotate(300deg); }
+
+.rose.bloom .petal.layer2:nth-of-type(7)  { transform: scale(1) rotate(90deg); }
+.rose.bloom .petal.layer2:nth-of-type(8)  { transform: scale(1) rotate(150deg); }
+.rose.bloom .petal.layer2:nth-of-type(9)  { transform: scale(1) rotate(210deg); }
+.rose.bloom .petal.layer2:nth-of-type(10) { transform: scale(1) rotate(270deg); }
+.rose.bloom .petal.layer2:nth-of-type(11) { transform: scale(1) rotate(330deg); }
+
+.rose.bloom .petal.layer3:nth-of-type(12) { transform: scale(1) rotate(108deg); }
+.rose.bloom .petal.layer3:nth-of-type(13) { transform: scale(1) rotate(180deg); }
+.rose.bloom .petal.layer3:nth-of-type(14) { transform: scale(1) rotate(252deg); }
+.rose.bloom .petal.layer3:nth-of-type(15) { transform: scale(1) rotate(324deg); }
+
+.rose.bloom .petal.layer4:nth-of-type(16) { transform: scale(1) rotate(135deg); }
+.rose.bloom .petal.layer4:nth-of-type(17) { transform: scale(1) rotate(225deg); }
+.rose.bloom .petal.layer4:nth-of-type(18) { transform: scale(1) rotate(315deg); }
+
+/* 茎与叶 */
+.stem {
+  position: absolute; left: 50%; top: 60%;
+  width: 4px; height: 120px; margin-left: -2px;
+  background: linear-gradient(180deg, #2e7d32, #1b5e20);
+  border-radius: 2px;
+  transform-origin: 50% 0;
+  animation: sway 6s ease-in-out infinite;
+  z-index: -1;
+}
+.leaf {
+  position: absolute; width: 60px; height: 26px;
+  background: radial-gradient(ellipse at 30% 50%, #43a047, #1b5e20);
+  border-radius: 50% 0 50% 0;
+  transform-origin: 0 50%;
+}
+.leaf.l1 { left: 50%; top: calc(60% + 30px); transform: rotate(40deg);  animation: leafSway 4s ease-in-out infinite; }
+.leaf.l2 { left: 50%; top: calc(60% + 60px); transform: rotate(-140deg); transform-origin: 0 50%; animation: leafSway 4.8s ease-in-out infinite reverse; }
+@keyframes sway { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes leafSway { 0%,100% { transform: rotate(40deg)  scaleY(1); } 50% { transform: rotate(46deg)  scaleY(1.05); } }
+
+.title {
+  margin-top: 6vh; padding: 8px 24px; border-radius: 999px;
+  color: #fff; font-size: clamp(18px, 4.5vw, 26px); font-weight: 600;
+  letter-spacing: 3px; text-shadow: 0 0 18px var(--color-primary);
+  background: rgba(231, 76, 60, 0.18);
+  border: 1px solid rgba(231, 76, 60, 0.4);
+  backdrop-filter: blur(4px);
+}
+.hint {
+  position: fixed; bottom: 4vh; left: 0; right: 0; text-align: center;
+  color: rgba(255,255,255,0.5); font-size: 13px; letter-spacing: 2px;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 0.9; } }
+.spark {
+  position: absolute; width: 4px; height: 4px; border-radius: 50%;
+  background: #fff; pointer-events: none; opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) { .stem, .leaf, .hint { animation: none; } }
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="rose" id="rose">
+    <div class="stem"></div>
+    <div class="leaf l1"></div>
+    <div class="leaf l2"></div>
+    <div class="petal layer1"></div>
+    <div class="petal layer1"></div>
+    <div class="petal layer1"></div>
+    <div class="petal layer1"></div>
+    <div class="petal layer1"></div>
+    <div class="petal layer1"></div>
+    <div class="petal layer2"></div>
+    <div class="petal layer2"></div>
+    <div class="petal layer2"></div>
+    <div class="petal layer2"></div>
+    <div class="petal layer2"></div>
+    <div class="petal layer3"></div>
+    <div class="petal layer3"></div>
+    <div class="petal layer3"></div>
+    <div class="petal layer3"></div>
+    <div class="petal layer4"></div>
+    <div class="petal layer4"></div>
+    <div class="petal layer4"></div>
+    <div class="petal layer5"></div>
+    <div class="center"></div>
+  </div>
+</div>
+<h1 class="title"><span data-text="wishText">送你一朵玫瑰花</span></h1>
+<div class="hint">点击屏幕 · 重新绽放</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var SPEED = Math.max(1, Math.min(10, parseInt(cssVar('--bloom-speed'), 10) || 5));
+  var COLOR = cssVar('--color-primary') || '#e74c3c';
+  root.style.setProperty('--color-primary', COLOR);
+
+  // 速度映射：1 慢 ~ 10 快
+  var baseDelay = 1.4 - SPEED * 0.1; // 1.3s -> 0.4s
+  var petalDuration = 1.6 - SPEED * 0.1; // 1.5s -> 0.6s
+  var styleEl = document.createElement('style');
+  styleEl.textContent =
+    '.petal { transition-duration: ' + petalDuration.toFixed(2) + 's !important; }' +
+    '.rose.bloom .layer2 { transition-delay: ' + (baseDelay * 0.5).toFixed(2) + 's !important; }' +
+    '.rose.bloom .layer3 { transition-delay: ' + (baseDelay).toFixed(2) + 's !important; }' +
+    '.rose.bloom .layer4 { transition-delay: ' + (baseDelay * 1.5).toFixed(2) + 's !important; }' +
+    '.rose.bloom .layer5 { transition-delay: ' + (baseDelay * 2).toFixed(2) + 's !important; }' +
+    '.rose.bloom .center { transition-delay: ' + (baseDelay * 2.4).toFixed(2) + 's !important; }';
+  document.head.appendChild(styleEl);
+
+  var rose = document.getElementById('rose');
+  var scene = document.querySelector('.scene');
+
+  function bloom() {
+    rose.classList.remove('bloom');
+    void rose.offsetWidth; // reflow
+    rose.classList.add('bloom');
+    sparkBurst();
+  }
+
+  function sparkBurst() {
+    var rect = rose.getBoundingClientRect();
+    var cx = rect.left + rect.width / 2;
+    var cy = rect.top + rect.height / 2;
+    for (var i = 0; i < 16; i++) {
+      var s = document.createElement('div');
+      s.className = 'spark';
+      s.style.left = cx + 'px';
+      s.style.top = cy + 'px';
+      s.style.position = 'fixed';
+      s.style.background = COLOR;
+      s.style.boxShadow = '0 0 8px ' + COLOR;
+      document.body.appendChild(s);
+      var ang = (Math.PI * 2 / 16) * i + Math.random() * 0.3;
+      var dist = 80 + Math.random() * 80;
+      var dx = Math.cos(ang) * dist;
+      var dy = Math.sin(ang) * dist;
+      s.animate([
+        { transform: 'translate(0,0) scale(0)', opacity: 0 },
+        { transform: 'translate(' + (dx * 0.4) + 'px,' + (dy * 0.4) + 'px) scale(1.5)', opacity: 1, offset: 0.3 },
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(0)', opacity: 0 }
+      ], { duration: 1400, easing: 'ease-out' }).onfinish = function () { this.effect.target.remove(); }.bind({ effect: { target: s } });
+    }
+  }
+
+  function tap(e) {
+    if (e) e.preventDefault();
+    bloom();
+  }
+  window.addEventListener('click', tap);
+  window.addEventListener('touchstart', tap, { passive: false });
+
+  // 启动自动绽放
+  setTimeout(bloom, 400);
+  // 自动循环重新绽放
+  setInterval(function () {
+    if (!document.hidden) bloom();
+  }, 9000);
+})();
+</script>
+</body>
+</html>

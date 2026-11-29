@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>点击波纹扩散</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "点击波纹扩散",
+  "category": "互动",
+  "description": "点击或触摸任意位置生成多层彩色波纹向外扩散，颜色渐隐淡出，波纹层数颜色扩散速度可自定义",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%23091428'/><g fill='none' stroke='%2348dbfb'><circle cx='60' cy='34' r='8' stroke-opacity='.95' stroke-width='2'/><circle cx='60' cy='34' r='16' stroke-opacity='.6' stroke-width='1.6'/><circle cx='60' cy='34' r='24' stroke-opacity='.35' stroke-width='1.2'/><circle cx='60' cy='34' r='32' stroke-opacity='.15' stroke-width='1'/></g><circle cx='60' cy='34' r='3' fill='%23ffffff'/></svg>",
+  "params": [
+    { "key": "ringCount", "type": "range", "label": "波纹数量", "min": 1, "max": 5, "default": 3, "unit": "层" },
+    { "key": "ringColor", "type": "color", "label": "波纹颜色", "default": "#48dbfb" },
+    { "key": "spreadSpeed", "type": "range", "label": "扩散速度", "min": 1, "max": 10, "default": 5 }
+  ]
+}
+</script>
+<style>
+:root {
+  --ring-count: 3;
+  --ring-color: #48dbfb;
+  --spread-speed: 5;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: radial-gradient(ellipse at 50% 50%, #0e1c30 0%, #07101d 60%, #04080f 100%);
+  cursor: crosshair;
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: rgba(255,255,255,0.3);
+  font-size: 11px;
+  letter-spacing: 4px;
+  pointer-events: none;
+  user-select: none;
+}
+.center-pulse {
+  position: fixed;
+  left: 50%; top: 50%;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.6);
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  pointer-events: none;
+  animation: cp 2s ease-in-out infinite;
+}
+@keyframes cp {
+  0%,100% { opacity: 0.2; transform: translate(-50%,-50%) scale(1); }
+  50% { opacity: 0.7; transform: translate(-50%,-50%) scale(1.6); }
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="center-pulse" aria-hidden="true"></div>
+<div class="hint">点击产生波纹 · TAP TO RIPPLE</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
+
+  var RING_COUNT = Math.max(1, Math.min(5, parseInt(cssVar('--ring-count'), 10) || 3));
+  var COLOR = cssVar('--ring-color') || '#48dbfb';
+  var SPEED = Math.max(1, Math.min(10, parseInt(cssVar('--spread-speed'), 10) || 5));
+
+  function hexToRgb(h) {
+    h = h.replace('#', '');
+    if (h.length === 3) h = h.split('').map(function(c){return c+c;}).join('');
+    return { r: parseInt(h.slice(0,2),16), g: parseInt(h.slice(2,4),16), b: parseInt(h.slice(4,6),16) };
+  }
+  var rgb = hexToRgb(COLOR);
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var ripples = [];
+  function spawnRipple(x, y) {
+    var maxR = Math.max(W, H) * 0.55;
+    for (var i = 0; i < RING_COUNT; i++) {
+      ripples.push({
+        x: x,
+        y: y,
+        r: 0,
+        maxR: maxR,
+        delay: i * 120, // ms
+        born: performance.now(),
+        alpha: 1,
+        width: 4 - i * 0.5
+      });
+    }
+  }
+
+  function onTap(e) {
+    if (e.preventDefault) e.preventDefault();
+    var p = (e.touches && e.touches[0]) || e;
+    var rect = canvas.getBoundingClientRect();
+    spawnRipple(p.clientX - rect.left, p.clientY - rect.top);
+  }
+  canvas.addEventListener('click', onTap);
+  canvas.addEventListener('touchstart', onTap, { passive: false });
+  // 鼠标移动时偶尔生成小波纹
+  var lastMove = 0;
+  canvas.addEventListener('mousemove', function (e) {
+    var now = performance.now();
+    if (now - lastMove < 200) return;
+    lastMove = now;
+    var rect = canvas.getBoundingClientRect();
+    // 单层小波纹
+    ripples.push({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      r: 0,
+      maxR: 60,
+      delay: 0,
+      born: now,
+      alpha: 0.6,
+      width: 2
+    });
+  });
+
+  var speedFactor = SPEED / 5;
+  var last = performance.now();
+
+  function frame(now) {
+    var dt = Math.min(now - last, 50);
+    last = now;
+
+    // 渐隐拖尾（轻微）
+    ctx.fillStyle = 'rgba(7,16,29,0.18)';
+    ctx.fillRect(0, 0, W, H);
+
+    for (var i = ripples.length - 1; i >= 0; i--) {
+      var rp = ripples[i];
+      var age = now - rp.born - rp.delay;
+      if (age < 0) continue;
+      var lifeRatio = age / (1600 / speedFactor);
+      if (lifeRatio >= 1) {
+        ripples.splice(i, 1);
+        continue;
+      }
+      // 半径用 easeOut
+      var eased = 1 - Math.pow(1 - lifeRatio, 3);
+      rp.r = eased * rp.maxR;
+      // alpha 衰减
+      rp.alpha = (1 - lifeRatio) * (rp.maxR > 80 ? 1 : 0.6);
+
+      // 主圆环
+      ctx.strokeStyle = 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + rp.alpha + ')';
+      ctx.lineWidth = rp.width * (1 - lifeRatio * 0.4);
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, 6.283);
+      ctx.stroke();
+
+      // 内圈光晕（仅大波纹）
+      if (rp.maxR > 80 && lifeRatio < 0.5) {
+        var inner = rp.r * 0.7;
+        ctx.strokeStyle = 'rgba(255,255,255,' + (rp.alpha * 0.4) + ')';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, inner, 0, 6.283);
+        ctx.stroke();
+      }
+
+      // 中心填充点（开始阶段）
+      if (lifeRatio < 0.25 && rp.maxR > 80) {
+        ctx.fillStyle = 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + ((0.25 - lifeRatio) * 3) + ')';
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, 5, 0, 6.283);
+        ctx.fill();
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // 启动时生成一个居中波纹吸引注意
+  setTimeout(function(){ spawnRipple(W/2, H/2); }, 300);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>春节灯笼</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "春节灯笼",
+  "category": "节日",
+  "description": "红灯笼从底部缓缓升起飘向夜空，背景福字生辉，浓厚节日氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='l' cx='0.5' cy='0.5' r='0.5'><stop offset='0' stop-color='%23ffaa55'/><stop offset='0.6' stop-color='%23ff3838'/><stop offset='1' stop-color='%238a0d0d'/></radialGradient></defs><rect width='120' height='68' fill='%23200508'/><text x='20' y='40' font-size='28' fill='%23ff3838' opacity='.18' font-family='serif' font-weight='bold'>福</text><ellipse cx='40' cy='50' rx='10' ry='12' fill='url(%23l)'/><rect x='37' y='38' width='6' height='2' fill='%23ffd966'/><rect x='37' y='60' width='6' height='2' fill='%23ffd966'/><path d='M40 62 L40 66' stroke='%23ffd966' stroke-width='1'/><ellipse cx='80' cy='30' rx='9' ry='11' fill='url(%23l)' opacity='.85'/><rect x='77' y='20' width='6' height='2' fill='%23ffd966'/><rect x='77' y='40' width='6' height='2' fill='%23ffd966'/></svg>",
+  "params": [
+    { "key": "lanternCount", "type": "range", "label": "灯笼数量", "min": 3, "max": 15, "default": 6, "unit": "盏" },
+    { "key": "colorPrimary", "type": "color", "label": "灯笼颜色", "default": "#ff3838" },
+    { "key": "wishText", "type": "text", "label": "祝福语", "default": "福到万家" }
+  ]
+}
+</script>
+<style>
+:root {
+  --lantern-count: 6;
+  --color-primary: #ff3838;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "STKaiti", serif;
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(255, 56, 56, 0.18) 0%, transparent 50%),
+    linear-gradient(180deg, #1a0408 0%, #200508 40%, #0a0204 100%);
+  position: relative;
+}
+.bg-fu {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(280px, 60vw, 600px);
+  color: var(--color-primary);
+  opacity: 0.06;
+  font-family: "STKaiti", "KaiTi", serif;
+  font-weight: 900;
+  animation: fuGlow 6s ease-in-out infinite;
+}
+@keyframes fuGlow { 0%,100% { opacity: 0.05; transform: scale(1); } 50% { opacity: 0.09; transform: scale(1.04); } }
+.stars {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+}
+.star {
+  position: absolute; width: 2px; height: 2px; border-radius: 50%;
+  background: #fff; opacity: 0.6;
+  animation: twinkle 3s ease-in-out infinite;
+}
+@keyframes twinkle { 0%,100% { opacity: 0.2; } 50% { opacity: 0.9; } }
+#stage {
+  position: fixed; inset: 0; z-index: 1;
+  display: block; width: 100%; height: 100%;
+  pointer-events: none;
+}
+.title {
+  position: fixed; top: 6vh; left: 0; right: 0; z-index: 3;
+  text-align: center; pointer-events: none;
+}
+.title .fu-char {
+  display: inline-block;
+  font-size: clamp(40px, 8vw, 56px); font-weight: 900;
+  color: var(--color-primary);
+  font-family: "STKaiti", "KaiTi", serif;
+  text-shadow: 0 0 24px var(--color-primary), 0 0 6px rgba(255, 215, 102, 0.6);
+  transform: rotate(180deg);
+  margin-right: 8px;
+}
+.title .wish {
+  display: inline-block;
+  font-size: clamp(20px, 5vw, 28px); font-weight: 700;
+  color: #ffd966; letter-spacing: 4px;
+  text-shadow: 0 0 14px var(--color-primary), 0 2px 4px rgba(0,0,0,0.6);
+  vertical-align: middle;
+}
+.hint {
+  position: fixed; bottom: 4vh; left: 0; right: 0; z-index: 3;
+  text-align: center; pointer-events: none;
+  color: rgba(255, 217, 102, 0.55); font-size: 13px; letter-spacing: 2px;
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 0.35; } 50% { opacity: 0.8; } }
+.vignette {
+  position: fixed; inset: 0; z-index: 2; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+}
+@media (prefers-reduced-motion: reduce) { .bg-fu, .star, .hint { animation: none; } }
+</style>
+</head>
+<body>
+<div class="bg-fu">福</div>
+<div class="stars" id="stars"></div>
+<canvas id="stage"></canvas>
+<div class="title">
+  <span class="fu-char">福</span>
+  <span class="wish"><span data-text="wishText">福到万家</span></span>
+</div>
+<div class="hint">点击屏幕 · 升起灯笼</div>
+<div class="vignette"></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var COUNT = Math.max(3, Math.min(15, parseInt(cssVar('--lantern-count'), 10) || 6));
+  var COLOR = cssVar('--color-primary') || '#ff3838';
+  root.style.setProperty('--color-primary', COLOR);
+
+  // 生成背景星星
+  var starsEl = document.getElementById('stars');
+  for (var s = 0; s < 60; s++) {
+    var st = document.createElement('div');
+    st.className = 'star';
+    st.style.left = Math.random() * 100 + '%';
+    st.style.top = Math.random() * 60 + '%';
+    st.style.animationDelay = (Math.random() * 3) + 's';
+    st.style.opacity = 0.3 + Math.random() * 0.5;
+    starsEl.appendChild(st);
+  }
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function hexToRgb(hex) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
+    var n = parseInt(hex, 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  var rgb = hexToRgb(COLOR);
+  var lightColor = 'rgb(' + Math.min(255, rgb.r + 80) + ',' + Math.min(255, rgb.g + 80) + ',' + Math.min(255, rgb.b + 80) + ')';
+  var darkColor = 'rgb(' + Math.round(rgb.r * 0.4) + ',' + Math.round(rgb.g * 0.4) + ',' + Math.round(rgb.b * 0.4) + ')';
+
+  function makeLantern(fromBottom) {
+    var size = 24 + Math.random() * 24;
+    return {
+      size: size,
+      x: 40 + Math.random() * (W - 80),
+      y: fromBottom ? H + size : H + Math.random() * H * 0.5,
+      vy: 0.25 + Math.random() * 0.5,
+      swayAmp: 20 + Math.random() * 40,
+      swayFreq: 0.4 + Math.random() * 0.6,
+      phase: Math.random() * Math.PI * 2,
+      glow: 0.7 + Math.random() * 0.3
+    };
+  }
+
+  var lanterns = [];
+  for (var i = 0; i < COUNT; i++) lanterns.push(makeLantern(true));
+
+  function drawLantern(L) {
+    var s = L.size;
+    var x = L.x + Math.sin(L.phase) * L.swayAmp;
+    var y = L.y;
+    ctx.save();
+    ctx.translate(x, y);
+    // 光晕
+    var g = ctx.createRadialGradient(0, 0, s * 0.2, 0, 0, s * 2.5);
+    g.addColorStop(0, 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + (0.4 * L.glow) + ')');
+    g.addColorStop(1, 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 顶盖
+    ctx.fillStyle = '#ffd966';
+    ctx.fillRect(-s * 0.5, -s * 0.85, s, s * 0.15);
+    // 顶绳
+    ctx.strokeStyle = '#ffd966';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.85);
+    ctx.lineTo(0, -s * 1.05);
+    ctx.stroke();
+
+    // 灯笼主体（椭圆）
+    var grad = ctx.createRadialGradient(-s * 0.2, -s * 0.2, s * 0.1, 0, 0, s * 0.8);
+    grad.addColorStop(0, lightColor);
+    grad.addColorStop(0.6, COLOR);
+    grad.addColorStop(1, darkColor);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s * 0.7, s * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 竖纹
+    ctx.strokeStyle = darkColor;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.4;
+    for (var i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.ellipse(i * s * 0.15, 0, s * 0.05, s * 0.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // 福字
+    ctx.fillStyle = '#ffd966';
+    ctx.font = 'bold ' + Math.round(s * 0.6) + 'px "STKaiti", "KaiTi", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('福', 0, 0);
+
+    // 底盖
+    ctx.fillStyle = '#ffd966';
+    ctx.fillRect(-s * 0.5, s * 0.7, s, s * 0.15);
+    // 流苏
+    ctx.strokeStyle = '#ffd966';
+    ctx.lineWidth = 1.5;
+    for (var j = -1; j <= 1; j++) {
+      ctx.beginPath();
+      ctx.moveTo(j * s * 0.25, s * 0.85);
+      ctx.lineTo(j * s * 0.25, s * 1.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+    var t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+    for (var k = 0; k < lanterns.length; k++) {
+      var L = lanterns[k];
+      L.y -= L.vy * dt;
+      L.phase = t * L.swayFreq + L.phase * 0; // 用时间相位
+      L.phase = t * L.swayFreq + k;
+      if (L.y < -L.size * 2) {
+        lanterns[k] = makeLantern(true);
+        continue;
+      }
+      drawLantern(L);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // 点击新增灯笼
+  function tap(e) {
+    if (e) e.preventDefault();
+    var x, y;
+    if (e.touches && e.touches.length) {
+      x = e.touches[0].clientX; y = e.touches[0].clientY;
+    } else if (e.clientX !== undefined) {
+      x = e.clientX; y = e.clientY;
+    } else {
+      x = W / 2; y = H;
+    }
+    var L = makeLantern(true);
+    L.x = x;
+    L.y = y + 40;
+    lanterns.push(L);
+    if (lanterns.length > COUNT + 6) lanterns.shift();
+  }
+  window.addEventListener('click', tap);
+  window.addEventListener('touchstart', tap, { passive: false });
+})();
+</script>
+</body>
+</html>

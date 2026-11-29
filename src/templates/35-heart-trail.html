@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>爱心轨迹</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "爱心轨迹",
+  "category": "浪漫",
+  "description": "鼠标或手指移动时，沿途留下渐隐爱心轨迹，浪漫互动氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='g' cx='0.5' cy='0.5' r='0.8'><stop offset='0' stop-color='%23140510'/><stop offset='1' stop-color='%23070208'/></radialGradient></defs><rect width='120' height='68' fill='url(%23g)'/><path d='M20 30 C20 26 16 24 14 26 C12 24 8 26 8 30 C8 35 14 40 20 44 C26 40 32 35 32 30 C32 26 28 24 26 26 C24 24 20 26 20 30 Z' fill='%23ff6b9d' opacity='.95'/><path d='M40 22 C40 19 37 18 35 19 C34 18 31 19 31 22 C31 26 35 29 40 32 C45 29 49 26 49 22 C49 19 46 18 44 19 C43 18 40 19 40 22 Z' fill='%23ff6b9d' opacity='.55'/><path d='M60 36 C60 33 57 32 55 33 C54 32 51 33 51 36 C51 40 55 43 60 46 C65 43 69 40 69 36 C69 33 66 32 64 33 C63 32 60 33 60 36 Z' fill='%23ff6b9d' opacity='.75'/><path d='M82 26 C82 23 79 22 77 23 C76 22 73 23 73 26 C73 30 77 33 82 36 C87 33 91 30 91 26 C91 23 88 22 86 23 C85 22 82 23 82 26 Z' fill='%23ff6b9d' opacity='.35'/></svg>",
+  "params": [
+    { "key": "heartSize", "type": "range", "label": "爱心大小", "min": 10, "max": 40, "default": 20, "unit": "px" },
+    { "key": "colorPrimary", "type": "color", "label": "爱心颜色", "default": "#ff6b9d" },
+    { "key": "trailLength", "type": "range", "label": "轨迹长度", "min": 10, "max": 50, "default": 25, "unit": "个" }
+  ]
+}
+</script>
+<style>
+:root {
+  --heart-size: 20px;
+  --color-primary: #ff6b9d;
+  --trail-length: 25;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 60%, rgba(255, 107, 157, 0.12) 0%, transparent 50%),
+    linear-gradient(160deg, #1a0a14 0%, #0d0509 50%, #050204 100%);
+  position: relative;
+  cursor: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.bg-pattern {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(255, 107, 157, 0.08), transparent 30%),
+    radial-gradient(circle at 80% 70%, rgba(255, 200, 220, 0.06), transparent 35%);
+}
+#stage {
+  position: fixed; inset: 0; z-index: 1;
+  display: block; width: 100%; height: 100%;
+  pointer-events: none;
+}
+.cursor {
+  position: fixed; z-index: 5; pointer-events: none;
+  width: 16px; height: 16px; margin-left: -8px; margin-top: -8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 0 18px var(--color-primary);
+  opacity: 0.9;
+  transform: scale(0.6);
+  transition: transform 0.15s;
+}
+.title {
+  position: fixed; top: 8vh; left: 0; right: 0; z-index: 2;
+  text-align: center; pointer-events: none;
+  color: #fff; font-size: clamp(20px, 4.5vw, 28px); font-weight: 600;
+  letter-spacing: 4px; text-shadow: 0 0 18px var(--color-primary);
+}
+.hint {
+  position: fixed; bottom: 4vh; left: 0; right: 0; z-index: 2;
+  text-align: center; pointer-events: none;
+  color: rgba(255,255,255,0.5); font-size: 13px; letter-spacing: 2px;
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 0.3; } 50% { opacity: 0.75; } }
+.vignette {
+  position: fixed; inset: 0; z-index: 3; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 65%, rgba(0,0,0,0.45) 100%);
+}
+@media (prefers-reduced-motion: reduce) { .hint { animation: none; } }
+</style>
+</head>
+<body>
+<div class="bg-pattern"></div>
+<canvas id="stage"></canvas>
+<div class="cursor" id="cursor"></div>
+<h1 class="title">画出你的心意</h1>
+<div class="hint">滑动鼠标或手指 · 留下爱的轨迹</div>
+<div class="vignette"></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var cursor = document.getElementById('cursor');
+  var W = 0, H = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var SIZE = Math.max(10, Math.min(40, parseInt(cssVar('--heart-size'), 10) || 20));
+  var COLOR = cssVar('--color-primary') || '#ff6b9d';
+  var TRAIL = Math.max(10, Math.min(50, parseInt(cssVar('--trail-length'), 10) || 25));
+  root.style.setProperty('--color-primary', COLOR);
+
+  var hearts = []; // {x,y,size,life,born,rot}
+
+  function heartPath(x, y, s) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + s * 0.35);
+    ctx.bezierCurveTo(x, y + s * 0.12, x - s * 0.5, y - s * 0.18, x - s * 0.5, y + s * 0.08);
+    ctx.bezierCurveTo(x - s * 0.5, y + s * 0.38, x - s * 0.1, y + s * 0.55, x, y + s * 0.85);
+    ctx.bezierCurveTo(x + s * 0.1, y + s * 0.55, x + s * 0.5, y + s * 0.38, x + s * 0.5, y + s * 0.08);
+    ctx.bezierCurveTo(x + s * 0.5, y - s * 0.18, x, y + s * 0.12, x, y + s * 0.35);
+    ctx.closePath();
+  }
+
+  function addHeart(x, y) {
+    var sz = SIZE * (0.7 + Math.random() * 0.6);
+    hearts.push({
+      x: x + (Math.random() - 0.5) * SIZE * 0.6,
+      y: y + (Math.random() - 0.5) * SIZE * 0.6,
+      size: sz,
+      life: 1,
+      born: performance.now(),
+      rot: (Math.random() - 0.5) * 0.5,
+      vy: -0.3 - Math.random() * 0.4
+    });
+    while (hearts.length > TRAIL) hearts.shift();
+  }
+
+  var lastX = -1, lastY = -1, lastT = 0;
+  function pointerMove(x, y) {
+    cursor.style.left = x + 'px';
+    cursor.style.top = y + 'px';
+    var now = performance.now();
+    if (lastX < 0) { lastX = x; lastY = y; lastT = now; addHeart(x, y); return; }
+    var dx = x - lastX, dy = y - lastY;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist > SIZE * 0.5) {
+      var steps = Math.min(4, Math.floor(dist / (SIZE * 0.5)));
+      for (var i = 1; i <= steps; i++) {
+        addHeart(lastX + dx * (i / steps), lastY + dy * (i / steps));
+      }
+      lastX = x; lastY = y; lastT = now;
+    }
+  }
+
+  function onMouseMove(e) {
+    pointerMove(e.clientX, e.clientY);
+  }
+  function onTouchMove(e) {
+    if (e.touches && e.touches.length) {
+      var t = e.touches[0];
+      pointerMove(t.clientX, t.clientY);
+    }
+  }
+  function onTouchStart(e) {
+    if (e.touches && e.touches.length) {
+      var t = e.touches[0];
+      lastX = -1; lastY = -1;
+      pointerMove(t.clientX, t.clientY);
+    }
+  }
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('touchmove', onTouchMove, { passive: true });
+  window.addEventListener('touchstart', onTouchStart, { passive: true });
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = (now - last) / 1000;
+    last = now;
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < hearts.length; i++) {
+      var h = hearts[i];
+      h.life -= dt * 0.7;
+      if (h.life <= 0) continue;
+      h.y += h.vy;
+      h.rot += dt * 0.5;
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.rot);
+      ctx.globalAlpha = h.life;
+      // 光晕
+      ctx.fillStyle = COLOR;
+      ctx.globalAlpha = h.life * 0.18;
+      heartPath(0, 0, h.size * 1.6);
+      ctx.fill();
+      // 实心
+      ctx.globalAlpha = h.life * 0.95;
+      ctx.fillStyle = COLOR;
+      heartPath(0, 0, h.size);
+      ctx.fill();
+      // 高光
+      ctx.globalAlpha = h.life * 0.4;
+      ctx.fillStyle = '#fff';
+      heartPath(-h.size * 0.15, 0, h.size * 0.3);
+      ctx.fill();
+      ctx.restore();
+    }
+    // 清理已死亡的爱心
+    hearts = hearts.filter(function (h) { return h.life > 0; });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // 鼠标移出窗口隐藏光标
+  window.addEventListener('mouseleave', function () { cursor.style.opacity = '0'; });
+  window.addEventListener('mouseenter', function () { cursor.style.opacity = '0.9'; });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据仪表盘</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "数据仪表盘",
+  "category": "商务",
+  "description": "动态数据卡片配进度条与数字滚动，刷新速度与数字颜色可调",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='8' y='10' width='50' height='22' rx='4' fill='#1f2a44'/><rect x='62' y='10' width='50' height='22' rx='4' fill='#1f2a44'/><rect x='8' y='38' width='50' height='22' rx='4' fill='#1f2a44'/><rect x='62' y='38' width='50' height='22' rx='4' fill='#1f2a44'/><text x='18' y='26' font-size='10' fill='#00d2ff' font-family='sans-serif'>842</text><text x='72' y='26' font-size='10' fill='#00d2ff' font-family='sans-serif'>63%</text></svg>",
+  "params": [
+    { "key": "numberColor", "type": "color", "label": "数字颜色", "default": "#00d2ff" },
+    { "key": "refreshSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 3, "unit": "档" },
+    { "key": "titleText", "type": "text", "label": "标题文字", "default": "实时数据" }
+  ]
+}
+</script>
+<style>
+:root {
+  --number-color: #00d2ff;
+  --refresh-speed: 3;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 600px at 50% 0%, rgba(0, 210, 255, 0.12), transparent 60%),
+    linear-gradient(160deg, #0b1220 0%, #060a14 60%, #03060d 100%);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: #cfe3ee;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #e8f4fb;
+  letter-spacing: 2px;
+}
+.header .dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--number-color);
+  box-shadow: 0 0 12px var(--number-color);
+  animation: blink 1.4s ease-in-out infinite;
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  max-width: 560px;
+}
+.card {
+  background: linear-gradient(160deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  padding: 14px 16px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 24px rgba(0,0,0,0.3);
+}
+.card .label {
+  font-size: 12px;
+  color: #8aa2b8;
+  margin-bottom: 6px;
+  letter-spacing: 1px;
+}
+.card .value {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--number-color);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--number-color) 50%, transparent);
+  line-height: 1.1;
+}
+.card .unit {
+  font-size: 13px;
+  color: #6f88a0;
+  margin-left: 4px;
+  font-weight: 500;
+}
+.bar {
+  margin-top: 10px;
+  height: 6px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.07);
+  overflow: hidden;
+}
+.bar .fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--number-color), color-mix(in srgb, var(--number-color) 50%, #fff));
+  box-shadow: 0 0 10px var(--number-color);
+  transition: width 0.8s cubic-bezier(.2,.8,.2,1);
+}
+.spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 26px;
+  margin-top: 8px;
+}
+.spark i {
+  flex: 1;
+  background: var(--number-color);
+  opacity: 0.5;
+  border-radius: 2px;
+  transition: height 0.6s ease, opacity 0.6s ease;
+}
+</style>
+</head>
+<body>
+<div class="header">
+  <i class="dot"></i>
+  <span data-text="titleText">实时数据</span>
+</div>
+<div class="grid" id="grid"></div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var grid = document.getElementById('grid');
+  var metrics = [
+    { label: '活跃用户', unit: '人', base: 8400, range: 1200, max: 10000 },
+    { label: '订单转化', unit: '%', base: 62, range: 18, max: 100, decimals: 1 },
+    { label: '营收金额', unit: '万', base: 128, range: 40, max: 200, decimals: 1 },
+    { label: '服务器负载', unit: '%', base: 46, range: 30, max: 100, decimals: 0 }
+  ];
+  function buildCards() {
+    grid.innerHTML = '';
+    metrics.forEach(function (m, i) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      var bars = '';
+      for (var k = 0; k < 10; k++) bars += '<i></i>';
+      card.innerHTML =
+        '<div class="label">' + m.label + '</div>' +
+        '<div><span class="value" data-idx="' + i + '">0</span><span class="unit">' + m.unit + '</span></div>' +
+        '<div class="bar"><i class="fill"></i></div>' +
+        '<div class="spark">' + bars + '</div>';
+      grid.appendChild(card);
+    });
+  }
+  function rand(base, range) {
+    return base + (Math.random() - 0.5) * range;
+  }
+  function animateNumber(el, target, decimals) {
+    var start = parseFloat(el.textContent.replace(/,/g, '')) || 0;
+    var dur = 800;
+    var t0 = performance.now();
+    function step(t) {
+      var p = Math.min(1, (t - t0) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      var v = start + (target - start) * eased;
+      el.textContent = decimals > 0 ? v.toFixed(decimals) : Math.round(v).toLocaleString();
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  function refresh() {
+    metrics.forEach(function (m, i) {
+      var val = rand(m.base, m.range);
+      var card = grid.children[i];
+      animateNumber(card.querySelector('.value'), val, m.decimals || 0);
+      var pct = Math.max(4, Math.min(100, (val / m.max) * 100));
+      card.querySelector('.fill').style.width = pct + '%';
+      var bars = card.querySelectorAll('.spark i');
+      for (var b = 0; b < bars.length; b++) {
+        bars[b].style.height = (10 + Math.random() * 90) + '%';
+        bars[b].style.opacity = (0.3 + Math.random() * 0.6).toFixed(2);
+      }
+    });
+  }
+  buildCards();
+  refresh();
+  var timer = null;
+  function schedule() {
+    var speed = parseInt((getComputedStyle(root).getPropertyValue('--refresh-speed') || '3').trim(), 10) || 3;
+    if (timer) clearInterval(timer);
+    timer = setInterval(refresh, speed * 1200);
+  }
+  schedule();
+  var lastSpeed = getComputedStyle(root).getPropertyValue('--refresh-speed');
+  setInterval(function () {
+    var cur = getComputedStyle(root).getPropertyValue('--refresh-speed');
+    if (cur !== lastSpeed) { lastSpeed = cur; schedule(); }
+  }, 400);
+})();
+</script>
+</body>
+</html>

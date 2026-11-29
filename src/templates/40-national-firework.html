@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>国庆烟花</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "国庆烟花",
+  "category": "节日",
+  "description": "深红夜空下金色与红色烟花齐放，多层粒子绽放拖尾，大气磅礴的国庆庆典氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='bg' cx='50%' cy='100%'><stop offset='0' stop-color='#4a0a10'/><stop offset='1' stop-color='#1a0508'/></radialGradient></defs><rect width='120' height='68' fill='url(#bg)'/><g stroke='#ffd166' stroke-width='.8' fill='none' opacity='.9'><line x1='30' y1='22' x2='30' y2='10'/><line x1='30' y1='22' x2='40' y2='14'/><line x1='30' y1='22' x2='42' y2='22'/><line x1='30' y1='22' x2='40' y2='30'/><line x1='30' y1='22' x2='30' y2='34'/><line x1='30' y1='22' x2='20' y2='30'/><line x1='30' y1='22' x2='18' y2='22'/><line x1='30' y1='22' x2='20' y2='14'/></g><g stroke='#ff3b3b' stroke-width='.8' fill='none' opacity='.95'><line x1='86' y1='38' x2='86' y2='28'/><line x1='86' y1='38' x2='94' y2='32'/><line x1='86' y1='38' x2='96' y2='38'/><line x1='86' y1='38' x2='94' y2='44'/><line x1='86' y1='38' x2='86' y2='48'/><line x1='86' y1='38' x2='78' y2='44'/><line x1='86' y1='38' x2='76' y2='38'/><line x1='86' y1='38' x2='78' y2='32'/></g><circle cx='30' cy='22' r='2' fill='#ffd166'/><circle cx='86' cy='38' r='2' fill='#ff3b3b'/></svg>",
+  "params": [
+    { "key": "fireworkCount", "type": "range", "label": "烟花数量", "min": 5, "max": 20, "default": 10, "unit": "组" },
+    { "key": "colorPrimary", "type": "color", "label": "主色调", "default": "#ff0000" },
+    { "key": "slogan", "type": "text", "label": "标语", "default": "盛世华章" }
+  ]
+}
+</script>
+<style>
+:root{
+  --firework-count:10;
+  --color-primary:#ff0000;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  overflow:hidden;
+  background:radial-gradient(1200px 800px at 50% 100%,#5a0c14 0%,#2a0608 50%,#100204 100%);
+  background-color:#1a0508;
+}
+.scene{position:fixed;inset:0;overflow:hidden}
+.canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.slogan{
+  position:absolute;left:50%;top:14%;transform:translateX(-50%);z-index:3;text-align:center;
+  font-size:clamp(28px,7vw,56px);font-weight:900;color:#ffd166;letter-spacing:8px;
+  text-shadow:
+    0 0 24px rgba(255,209,102,.8),
+    0 0 48px rgba(255,80,40,.5),
+    0 4px 14px rgba(0,0,0,.7);
+  padding:0 16px;
+}
+.slogan::before,.slogan::after{
+  content:"";display:inline-block;width:24px;height:2px;vertical-align:middle;margin:0 16px;
+  background:linear-gradient(90deg,transparent,#ffd166,transparent);
+}
+.slogan span{display:inline-block;animation:glow 3s ease-in-out infinite}
+@keyframes glow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+.flag-strip{
+  position:absolute;top:0;left:0;right:0;height:4px;z-index:2;
+  background:linear-gradient(90deg,#ffd166 0%,var(--color-primary) 50%,#ffd166 100%);
+  box-shadow:0 0 20px rgba(255,80,40,.6);
+}
+.lanterns{
+  position:absolute;left:0;right:0;top:18px;height:60px;pointer-events:none;z-index:2;
+}
+.lantern{
+  position:absolute;width:34px;height:42px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%,#ff8080,#e63946 60%,#8a1218 100%);
+  box-shadow:0 0 24px rgba(255,80,40,.7);
+  animation:sway 4s ease-in-out infinite;
+}
+.lantern::before{
+  content:"";position:absolute;left:50%;top:-8px;transform:translateX(-50%);
+  width:14px;height:8px;background:#ffd166;border-radius:2px;
+}
+.lantern::after{
+  content:"";position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);
+  width:3px;height:12px;background:#ffd166;
+}
+@keyframes sway{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(4px) rotate(3deg)}}
+.hint{
+  position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2;
+  color:rgba(255,209,102,.55);font-size:13px;letter-spacing:4px;pointer-events:none;
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="flag-strip"></div>
+  <div class="lanterns" id="lanterns"></div>
+  <h1 class="slogan"><span data-text="slogan">盛世华章</span></h1>
+  <canvas class="canvas" id="canvas"></canvas>
+  <div class="hint">点击屏幕 · 烟花绽放</div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name){return getComputedStyle(root).getPropertyValue(name).trim();}
+  function clampInt(v,lo,hi,def){v=parseInt(v,10);if(!isFinite(v))v=def;return Math.max(lo,Math.min(hi,v));}
+
+  var fwCount = clampInt(cssVar('--firework-count'),5,20,10);
+  var primary = cssVar('--color-primary') || '#ff0000';
+
+  // Lanterns
+  var lanternLayer = document.getElementById('lanterns');
+  var lf = document.createDocumentFragment();
+  for (var i=0;i<6;i++){
+    var l = document.createElement('span');
+    l.className = 'lantern';
+    l.style.left = (8+i*16)+'%';
+    l.style.top = (10+(i%2)*16)+'px';
+    l.style.animationDelay = (-(i*0.4)).toFixed(2)+'s';
+    lf.appendChild(l);
+  }
+  lanternLayer.appendChild(lf);
+
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+  var DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  var W=0, H=0;
+  function resize(){
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = Math.floor(W*DPR);
+    canvas.height = Math.floor(H*DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function hexToRgb(hex){
+    var m = hex.replace('#','').match(/^([0-9a-f]{6}|[0-9a-f]{3})$/i);
+    if (!m) return {r:255,g:0,b:0};
+    var s = m[1];
+    if (s.length===3) s = s[0]+s[0]+s[1]+s[1]+s[2]+s[2];
+    return {r:parseInt(s.slice(0,2),16),g:parseInt(s.slice(2,4),16),b:parseInt(s.slice(4,6),16)};
+  }
+  var primRgb = hexToRgb(primary);
+
+  // Particle palettes derived from primary + gold
+  var palettes = [
+    [primary, '#ffd166', '#ff8030'],
+    ['#ffd166', primary, '#ffeb99'],
+    ['#ff5050', '#ffd166', '#ff9966'],
+    ['#ffe080', primary, '#ffaa44']
+  ];
+
+  var particles = [];
+  var rockets = [];
+
+  function spawnFirework(x,y){
+    var palette = palettes[Math.floor(Math.random()*palettes.length)];
+    var count = 60 + Math.floor(Math.random()*50);
+    var baseSpeed = 2 + Math.random()*2.5;
+    for (var i=0;i<count;i++){
+      var angle = (Math.PI*2)*(i/count) + (Math.random()-0.5)*0.2;
+      var speed = baseSpeed*(0.4 + Math.random()*0.8);
+      var col = palette[Math.floor(Math.random()*palette.length)];
+      particles.push({
+        x:x, y:y,
+        vx:Math.cos(angle)*speed,
+        vy:Math.sin(angle)*speed,
+        life:1, decay:0.012+Math.random()*0.012,
+        size:1.6+Math.random()*1.8,
+        color:col,
+        trail:[]
+      });
+    }
+  }
+
+  function launchRocket(targetX, targetY){
+    var sx = targetX + (Math.random()-0.5)*60;
+    var sy = H + 10;
+    rockets.push({
+      x:sx, y:sy,
+      tx:targetX, ty:targetY,
+      vy:-7 - Math.random()*3,
+      vx:(targetX-sx)/Math.max(1,(sy-targetY)/8),
+      color:'#ffd166',
+      trail:[]
+    });
+  }
+
+  function autoLaunch(){
+    var x = W*0.15 + Math.random()*W*0.7;
+    var y = H*0.18 + Math.random()*H*0.3;
+    launchRocket(x,y);
+  }
+
+  // Seed initial bursts
+  for (var s=0;s<3;s++){
+    setTimeout(autoLaunch, s*350);
+  }
+  var interval = Math.max(600, 2600 - fwCount*120);
+  setInterval(function(){
+    var n = 1 + Math.floor(Math.random()*2);
+    for (var i=0;i<n;i++) setTimeout(autoLaunch, i*180);
+  }, interval);
+
+  function handlePoint(x,y){
+    launchRocket(x, Math.min(y, H*0.6));
+  }
+  canvas.addEventListener('pointerdown', function(e){
+    var r = canvas.getBoundingClientRect();
+    handlePoint(e.clientX - r.left, e.clientY - r.top);
+  });
+
+  function step(){
+    // Fade background
+    ctx.fillStyle = 'rgba(16,2,4,0.22)';
+    ctx.fillRect(0,0,W,H);
+
+    // Rockets
+    for (var i=rockets.length-1;i>=0;i--){
+      var r = rockets[i];
+      r.trail.push({x:r.x,y:r.y});
+      if (r.trail.length>8) r.trail.shift();
+      r.x += r.vx;
+      r.y += r.vy;
+      r.vy += 0.08;
+      // draw trail
+      for (var t=0;t<r.trail.length;t++){
+        var p = r.trail[t];
+        var a = (t/r.trail.length)*0.7;
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,209,102,'+a.toFixed(3)+')';
+        ctx.arc(p.x,p.y,1.6,0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.fillStyle = '#fff7d0';
+      ctx.arc(r.x,r.y,2.2,0,Math.PI*2);
+      ctx.fill();
+      if (r.y <= r.ty || r.vy >= 0){
+        spawnFirework(r.x, r.y);
+        rockets.splice(i,1);
+      }
+    }
+
+    // Particles
+    for (var j=particles.length-1;j>=0;j--){
+      var p = particles[j];
+      p.trail.push({x:p.x,y:p.y});
+      if (p.trail.length>4) p.trail.shift();
+      p.vy += 0.04;
+      p.vx *= 0.985;
+      p.vy *= 0.985;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0){ particles.splice(j,1); continue; }
+      // trail
+      for (var k=0;k<p.trail.length;k++){
+        var tp = p.trail[k];
+        var ta = (k/p.trail.length)*p.life*0.5;
+        ctx.beginPath();
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = ta;
+        ctx.arc(tp.x,tp.y,p.size*0.7,0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.beginPath();
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+
+    requestAnimationFrame(step);
+  }
+  step();
+})();
+</script>
+</body>
+</html>

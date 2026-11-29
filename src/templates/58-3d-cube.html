@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D立方体</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "3D立方体",
+  "category": "3D",
+  "description": "CSS 3D 旋转立方体，六个面色彩递进，转速与立方体大小可调",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><polygon points='38,16 72,16 86,30 52,30' fill='#7c4dff'/><polygon points='38,16 38,52 52,66 52,30' fill='#5f27cd'/><polygon points='52,30 86,30 86,66 52,66' fill='#9d7bff'/></svg>",
+  "params": [
+    { "key": "spinSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 4, "unit": "档" },
+    { "key": "faceColor", "type": "color", "label": "面颜色", "default": "#5f27cd" },
+    { "key": "cubeSize", "type": "range", "min": 100, "max": 300, "step": 10, "default": 200, "unit": "px" }
+  ]
+}
+</script>
+<style>
+:root {
+  --spin-speed: 4;
+  --face-color: #5f27cd;
+  --cube-size: 200;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 600px at 50% 50%, rgba(95, 39, 205, 0.18), transparent 60%),
+    linear-gradient(160deg, #14102a 0%, #0a0818 60%, #050309 100%);
+}
+.stage {
+  perspective: 1400px;
+  width: 480px;
+  height: 480px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.glow {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 340px; height: 340px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--face-color), transparent 60%);
+  opacity: 0.26;
+  filter: blur(34px);
+  animation: glowPulse 5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 0.36; }
+}
+.cube {
+  position: relative;
+  width: calc(var(--cube-size) * 1px);
+  height: calc(var(--cube-size) * 1px);
+  transform-style: preserve-3d;
+  animation: spinCube calc(var(--spin-speed) * 5s) linear infinite;
+}
+@keyframes spinCube {
+  0%   { transform: rotateX(-22deg) rotateY(0deg); }
+  100% { transform: rotateX(-22deg) rotateY(360deg); }
+}
+.face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255,255,255,0.14);
+  box-shadow: inset 0 0 44px rgba(0,0,0,0.28);
+}
+.face.f1 { background: linear-gradient(135deg, color-mix(in srgb, var(--face-color) 92%, #fff), var(--face-color)); transform: translateZ(calc(var(--cube-size) * 0.5px)); }
+.face.f2 { background: linear-gradient(135deg, color-mix(in srgb, var(--face-color) 78%, #fff), color-mix(in srgb, var(--face-color) 86%, #000)); transform: rotateY(180deg) translateZ(calc(var(--cube-size) * 0.5px)); }
+.face.f3 { background: linear-gradient(135deg, color-mix(in srgb, var(--face-color) 68%, #000), var(--face-color)); transform: rotateY(90deg) translateZ(calc(var(--cube-size) * 0.5px)); }
+.face.f4 { background: linear-gradient(135deg, var(--face-color), color-mix(in srgb, var(--face-color) 70%, #000)); transform: rotateY(-90deg) translateZ(calc(var(--cube-size) * 0.5px)); }
+.face.f5 { background: linear-gradient(135deg, color-mix(in srgb, var(--face-color) 86%, #fff), color-mix(in srgb, var(--face-color) 90%, #000)); transform: rotateX(90deg) translateZ(calc(var(--cube-size) * 0.5px)); }
+.face.f6 { background: linear-gradient(135deg, color-mix(in srgb, var(--face-color) 58%, #000), color-mix(in srgb, var(--face-color) 80%, #000)); transform: rotateX(-90deg) translateZ(calc(var(--cube-size) * 0.5px)); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="glow"></div>
+  <div class="cube">
+    <div class="face f1"></div>
+    <div class="face f2"></div>
+    <div class="face f3"></div>
+    <div class="face f4"></div>
+    <div class="face f5"></div>
+    <div class="face f6"></div>
+  </div>
+</div>
+</body>
+</html>

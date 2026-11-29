@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>霓虹灯牌闪烁</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "霓虹灯牌闪烁",
+  "category": "文字",
+  "description": "霓虹灯管文字效果，带多层发光和外辉光，模拟真实霓虹灯闪烁节奏偶尔短暂熄灭再点亮，发光强度颜色闪烁速度可自定义",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%23050108'/><text x='60' y='44' font-size='32' fill='%23ff00ff' text-anchor='middle' font-family='Arial Black' font-weight='900' opacity='.95'>OPEN</text><text x='60' y='44' font-size='32' fill='none' stroke='%23ff8aff' stroke-width='.6' text-anchor='middle' font-family='Arial Black' font-weight='900' opacity='.6'>OPEN</text></svg>",
+  "params": [
+    { "key": "glowIntensity", "type": "range", "label": "发光强度", "min": 5, "max": 30, "default": 15, "unit": "px" },
+    { "key": "neonColor", "type": "color", "label": "灯管颜色", "default": "#ff00ff" },
+    { "key": "displayText", "type": "text", "label": "显示文字", "default": "OPEN" },
+    { "key": "flickerSpeed", "type": "range", "label": "闪烁速度", "min": 1, "max": 10, "default": 3 }
+  ]
+}
+</script>
+<style>
+:root {
+  --glow-intensity: 15;
+  --neon-color: #ff00ff;
+  --flicker-speed: 3;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "Arial Black", "PingFang SC", sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 50%, #160420 0%, #0a0210 55%, #040008 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sign {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 60px;
+}
+/* 背板 */
+.backplate {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(0,0,0,0.5));
+  border: 1px solid rgba(255,255,255,0.06);
+  box-shadow:
+    inset 0 0 30px rgba(0,0,0,0.6),
+    0 0 60px rgba(0,0,0,0.5);
+}
+.neon {
+  position: relative;
+  font-weight: 900;
+  letter-spacing: 8px;
+  white-space: nowrap;
+  user-select: none;
+  color: #fff;
+  transition: text-shadow 0.08s linear, opacity 0.08s linear;
+}
+.neon.off {
+  opacity: 0.18;
+  text-shadow: none !important;
+}
+.bolts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bolt {
+  position: absolute;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #888, #222);
+  box-shadow: inset 0 0 2px rgba(0,0,0,0.8);
+}
+.bolt.tl { top: 10px; left: 10px; }
+.bolt.tr { top: 10px; right: 10px; }
+.bolt.bl { bottom: 10px; left: 10px; }
+.bolt.br { bottom: 10px; right: 10px; }
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: rgba(255,255,255,0.3);
+  font-size: 11px;
+  letter-spacing: 4px;
+  pointer-events: none;
+  user-select: none;
+}
+</style>
+</head>
+<body>
+<div class="sign">
+  <div class="backplate"></div>
+  <div class="neon" id="neon">OPEN</div>
+  <div class="bolts">
+    <span class="bolt tl"></span>
+    <span class="bolt tr"></span>
+    <span class="bolt bl"></span>
+    <span class="bolt br"></span>
+  </div>
+</div>
+<div class="hint">NEON SIGN</div>
+<span data-text="displayText" style="display:none">OPEN</span>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
+
+  var textSpan = document.querySelector('[data-text="displayText"]');
+  var TEXT = textSpan ? textSpan.textContent : '';
+  if (!TEXT) TEXT = 'OPEN';
+
+  var GLOW = Math.max(5, Math.min(30, parseInt(cssVar('--glow-intensity'), 10) || 15));
+  var COLOR = cssVar('--neon-color') || '#ff00ff';
+  var FLICK = Math.max(1, Math.min(10, parseInt(cssVar('--flicker-speed'), 10) || 3));
+
+  function hexToRgb(h) {
+    h = h.replace('#', '');
+    if (h.length === 3) h = h.split('').map(function(c){return c+c;}).join('');
+    return { r: parseInt(h.slice(0,2),16), g: parseInt(h.slice(2,4),16), b: parseInt(h.slice(4,6),16) };
+  }
+  var rgb = hexToRgb(COLOR);
+  var rgbStr = rgb.r + ',' + rgb.g + ',' + rgb.b;
+
+  var neon = document.getElementById('neon');
+  neon.textContent = TEXT;
+
+  // 自适应字号
+  function fitSize() {
+    var avail = Math.min(window.innerWidth * 0.78, window.innerHeight * 0.5);
+    var base = Math.min(140, avail / Math.max(TEXT.length, 1) * 1.2);
+    return Math.max(28, base);
+  }
+  function applySize() {
+    neon.style.fontSize = fitSize() + 'px';
+  }
+  applySize();
+  window.addEventListener('resize', applySize);
+
+  // 构建多层 text-shadow 模拟霓虹管
+  function buildShadow(intensity) {
+    var layers = [];
+    // 内核白光
+    layers.push('0 0 ' + (intensity * 0.15) + 'px #fff');
+    layers.push('0 0 ' + (intensity * 0.3) + 'px #fff');
+    // 中层主色
+    layers.push('0 0 ' + (intensity * 0.6) + 'px rgba(' + rgbStr + ',0.9)');
+    layers.push('0 0 ' + (intensity * 1.0) + 'px rgba(' + rgbStr + ',0.8)');
+    // 外辉光
+    layers.push('0 0 ' + (intensity * 1.6) + 'px rgba(' + rgbStr + ',0.6)');
+    layers.push('0 0 ' + (intensity * 2.4) + 'px rgba(' + rgbStr + ',0.4)');
+    layers.push('0 0 ' + (intensity * 3.4) + 'px rgba(' + rgbStr + ',0.25)');
+    return layers.join(', ');
+  }
+  var fullShadow = buildShadow(GLOW);
+  var dimShadow = buildShadow(GLOW * 0.35);
+
+  // 闪烁节奏：基于伪随机周期性
+  // FLICK 越大闪烁越频繁
+  var flickFactor = FLICK / 5;
+  // 基础周期：速度10 → 0.5s, 速度1 → 5s
+  var basePeriod = 5 / flickFactor;
+
+  var start = performance.now();
+  // 预生成闪烁时间表
+  function genSchedule() {
+    var schedule = [];
+    var t = 0;
+    while (t < 60) {
+      // 正常亮一段时间
+      t += 2 + Math.random() * basePeriod * 2;
+      // 闪烁段：若干短促 off/on
+      var burstCount = 1 + Math.floor(Math.random() * 4);
+      for (var i = 0; i < burstCount; i++) {
+        var off = 0.04 + Math.random() * 0.12;
+        schedule.push({ s: t, e: t + off, type: 'off' });
+        t += off;
+        var on = 0.03 + Math.random() * 0.1;
+        schedule.push({ s: t, e: t + on, type: 'dim' });
+        t += on;
+      }
+      // 末尾再加一个稳定亮段
+      t += 0.1;
+    }
+    return schedule;
+  }
+  var schedule = genSchedule();
+  var scheduleLen = schedule.length ? schedule[schedule.length - 1].e : 60;
+
+  function frame(now) {
+    var t = ((now - start) / 1000) % scheduleLen;
+    var state = 'on';
+    for (var i = 0; i < schedule.length; i++) {
+      var ev = schedule[i];
+      if (t >= ev.s && t < ev.e) {
+        state = ev.type;
+        break;
+      }
+    }
+    if (state === 'off') {
+      if (!neon.classList.contains('off')) {
+        neon.classList.add('off');
+        neon.style.textShadow = 'none';
+      }
+    } else if (state === 'dim') {
+      neon.classList.remove('off');
+      neon.style.textShadow = dimShadow;
+    } else {
+      neon.classList.remove('off');
+      neon.style.textShadow = fullShadow;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // 周期性重生时间表（增加随机感）
+  setInterval(function () {
+    schedule = genSchedule();
+    scheduleLen = schedule.length ? schedule[schedule.length - 1].e : 60;
+    start = performance.now();
+  }, 60000);
+})();
+</script>
+</body>
+</html>
