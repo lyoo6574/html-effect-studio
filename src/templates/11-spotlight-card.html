@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>聚光贺卡</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "聚光贺卡",
+  "category": "互动",
+  "description": "深色背景中的贺卡，一束聚光跟随鼠标移动照亮卡片",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='#0d0812'/><rect x='30' y='12' width='60' height='44' rx='6' fill='#1c1220' stroke='#3a2140'/><circle cx='76' cy='22' r='11' fill='#ff006e' opacity='.6'/><rect x='36' y='30' width='48' height='6' rx='3' fill='#5a3a55'/><rect x='42' y='40' width='36' height='4' rx='2' fill='#4a3050'/></svg>",
+  "params": [
+    { "key": "cardText", "type": "text", "label": "贺词", "default": "Best Wishes" },
+    { "key": "colorPrimary", "type": "color", "label": "聚光颜色", "default": "#ff006e" },
+    { "key": "photo", "type": "upload", "label": "照片", "accept": "image/*", "maxSize": 5242880 }
+  ]
+}
+</script>
+<style>
+:root {
+  --color-primary: #ff006e;
+  --light-x: 50%;
+  --light-y: 42%;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 500px at 50% -10%, rgba(255, 0, 110, 0.12), transparent 60%),
+    radial-gradient(1200px 800px at 50% 110%, #150b1e 0%, #0a0610 55%, #050308 100%);
+}
+.stage {
+  position: relative;
+  padding: 56px;
+}
+.halo {
+  position: absolute;
+  inset: -30px;
+  border-radius: 44px;
+  background: radial-gradient(circle 280px at var(--light-x) var(--light-y),
+    color-mix(in srgb, var(--color-primary) 38%, transparent) 0%,
+    transparent 72%);
+  filter: blur(30px);
+  pointer-events: none;
+}
+.card {
+  position: relative;
+  width: min(420px, 84vw);
+  border-radius: 22px;
+  padding: 16px;
+  background: linear-gradient(165deg, #241629 0%, #150d1c 60%, #0f0a14 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 34px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  animation: cardIn 0.9s ease-out both;
+}
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.card::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent,
+    color-mix(in srgb, var(--color-primary) 80%, #ffffff), transparent);
+}
+.photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 14px;
+  background: #000;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4);
+}
+.card-text {
+  display: block;
+  text-align: center;
+  margin-top: 18px;
+  font-size: clamp(24px, 5vw, 32px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  background: linear-gradient(92deg, #ffffff 20%,
+    color-mix(in srgb, var(--color-primary) 55%, #ffffff) 80%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.4));
+}
+.spot {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(circle 230px at var(--light-x) var(--light-y),
+      rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.1) 45%, transparent 72%),
+    radial-gradient(circle 320px at var(--light-x) var(--light-y),
+      color-mix(in srgb, var(--color-primary) 45%, transparent) 0%,
+      transparent 70%);
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="halo"></div>
+  <div class="card">
+    <img class="photo" data-image="photo" alt=""
+      src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='420'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff006e'/%3E%3Cstop offset='0.55' stop-color='%23c9184a'/%3E%3Cstop offset='1' stop-color='%235306a8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='640' height='420' fill='url(%23g)'/%3E%3Ccircle cx='520' cy='90' r='54' fill='%23ffe9c9' opacity='.85'/%3E%3Cpath d='M0 300 Q120 240 240 285 T480 270 T640 285 L640 420 L0 420 Z' fill='%23000000' opacity='.28'/%3E%3Cpath d='M0 350 Q160 300 320 340 T640 330 L640 420 L0 420 Z' fill='%23000000' opacity='.18'/%3E%3C/svg%3E">
+    <span data-text="cardText">Best Wishes</span>
+    <div class="spot"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var stage = document.querySelector('.stage');
+  function moveLight(e) {
+    var r = stage.getBoundingClientRect();
+    var x = (e.clientX - r.left) / r.width * 100;
+    var y = (e.clientY - r.top) / r.height * 100;
+    stage.style.setProperty('--light-x', x.toFixed(2) + '%');
+    stage.style.setProperty('--light-y', y.toFixed(2) + '%');
+  }
+  stage.addEventListener('pointermove', moveLight);
+  stage.addEventListener('pointerdown', moveLight);
+})();
+</script>
+</body>
+</html>

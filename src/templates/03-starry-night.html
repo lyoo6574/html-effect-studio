@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星空夜幕</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "星空夜幕",
+  "category": "背景",
+  "description": "深蓝渐变夜空繁星闪烁，缀以月亮与流星，静谧梦幻的循环背景",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#071631'/><stop offset='0.6' stop-color='#14386b'/><stop offset='1' stop-color='#1d4a80'/></linearGradient></defs><rect width='120' height='68' fill='url(#g)'/><circle cx='98' cy='12' r='6' fill='#f4eeda'/><circle cx='20' cy='14' r='1.6' fill='#ffffff'/><circle cx='45' cy='22' r='1.1' fill='#ffffff'/><circle cx='70' cy='12' r='1.8' fill='#ffffff'/><circle cx='32' cy='40' r='1.2' fill='#ffffff'/><circle cx='85' cy='44' r='1.5' fill='#ffffff'/><circle cx='12' cy='48' r='1.1' fill='#ffffff'/><line x1='104' y1='52' x2='82' y2='38' stroke='#ffffff' stroke-width='1.2' stroke-linecap='round' opacity='0.8'/></svg>",
+  "params": [
+    { "key": "starCount", "type": "range", "label": "星星数量", "min": 30, "max": 200, "default": 100, "unit": "颗" },
+    { "key": "starColor", "type": "color", "label": "星星颜色", "default": "#ffffff" },
+    { "key": "twinkleSpeed", "type": "range", "label": "闪烁速度", "min": 1, "max": 10, "default": 4, "unit": "级" }
+  ]
+}
+</script>
+<style>
+:root {
+  --star-count: 100;
+  --star-color: #ffffff;
+  --twinkle-speed: 4;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background:
+    radial-gradient(ellipse 60% 40% at 75% 18%, rgba(90, 120, 200, 0.18), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 18% 72%, rgba(140, 90, 180, 0.12), transparent 70%),
+    linear-gradient(180deg, #071631 0%, #0d2a52 35%, #14386b 68%, #1d4a80 100%);
+}
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--star-color);
+  box-shadow: 0 0 6px 1px var(--star-color);
+  animation-name: twinkle;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+  will-change: opacity, transform;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+.moon {
+  position: fixed;
+  top: 9%;
+  right: 13%;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 62% 26%, rgba(190, 180, 150, 0.35) 0 6px, transparent 7px),
+    radial-gradient(circle at 40% 62%, rgba(190, 180, 150, 0.3) 0 4px, transparent 5px),
+    radial-gradient(circle at 70% 66%, rgba(190, 180, 150, 0.28) 0 3px, transparent 4px),
+    radial-gradient(circle at 32% 30%, #fffdf2 0%, #f4eeda 55%, #ddd3b8 100%);
+  box-shadow: 0 0 34px 8px rgba(255, 248, 220, 0.28), inset -8px -6px 14px rgba(160, 150, 120, 0.35);
+  pointer-events: none;
+  z-index: 1;
+}
+.meteor {
+  position: fixed;
+  top: -8%;
+  left: 62%;
+  width: 160px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.9) 70%, #ffffff 100%);
+  opacity: 0;
+  transform: translate(0, 0) rotate(-38deg);
+  animation: meteor-fly 9s linear infinite;
+  pointer-events: none;
+  will-change: transform, opacity;
+  z-index: 1;
+}
+.meteor--b {
+  left: 24%;
+  animation-duration: 12s;
+  animation-delay: 4.5s;
+}
+@keyframes meteor-fly {
+  0% { transform: translate(0, 0) rotate(-38deg); opacity: 0; }
+  8% { opacity: 1; }
+  55% { opacity: 0.9; }
+  70% { opacity: 0; }
+  100% { transform: translate(-65vw, 78vh) rotate(-38deg); opacity: 0; }
+}
+.hills {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'%3E%3Cpath d='M0,170 C220,130 420,225 700,185 C940,150 1180,235 1440,195 L1440,320 L0,320 Z' fill='%23082645' opacity='0.9'/%3E%3Cpath d='M0,225 C260,185 500,265 780,235 C1030,205 1230,275 1440,245 L1440,320 L0,320 Z' fill='%23041c31'/%3E%3C/svg%3E");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 2;
+}
+</style>
+</head>
+<body>
+<div class="sky" id="sky"></div>
+<div class="moon"></div>
+<div class="meteor"></div>
+<div class="meteor meteor--b"></div>
+<div class="hills"></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var sky = document.getElementById('sky');
+  var COUNT = Math.max(1, parseInt(cssVar('--star-count'), 10) || 100);
+  var SPEED = Math.max(0.2, parseFloat(cssVar('--twinkle-speed')) || 4);
+  var duration = (3 / SPEED) + 's';
+  var durNum = parseFloat(duration);
+  var frag = document.createDocumentFragment();
+  for (var i = 0; i < COUNT; i++) {
+    var s = document.createElement('span');
+    s.className = 'star';
+    var size = 1.5 + Math.random() * 2.5;
+    if (Math.random() < 0.12) size *= 1.8;
+    s.style.width = size + 'px';
+    s.style.height = size + 'px';
+    s.style.left = (Math.random() * 100) + '%';
+    s.style.top = (Math.random() * 76) + '%';
+    s.style.animationDuration = duration;
+    s.style.animationDelay = (-(Math.random() * durNum)) + 's';
+    frag.appendChild(s);
+  }
+  sky.appendChild(frag);
+})();
+</script>
+</body>
+</html>

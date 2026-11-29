@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流星许愿</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "流星许愿",
+  "category": "互动",
+  "description": "夜空底图上点击放流星，Canvas 拖尾划过天际，心愿文字浮现渐隐",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0a1030'/><stop offset='1' stop-color='#05081c'/></linearGradient></defs><rect width='120' height='68' fill='url(#g)'/><g fill='#fff'><circle cx='18' cy='10' r='1'/><circle cx='42' cy='18' r='.8'/><circle cx='70' cy='8' r='1.1'/><circle cx='96' cy='20' r='.8'/><circle cx='30' cy='34' r='.7'/><circle cx='88' cy='42' r='1'/><circle cx='12' cy='50' r='.8'/><circle cx='104' cy='56' r='.7'/></g><line x1='24' y1='10' x2='52' y2='34' stroke='#ffe66d' stroke-width='1.6' stroke-linecap='round' opacity='.9'/><line x1='46' y1='8' x2='68' y2='30' stroke='#ffe66d' stroke-width='1.2' stroke-linecap='round' opacity='.55'/><circle cx='53' cy='35' r='2' fill='#fff'/></svg>",
+  "params": [
+    { "key": "wishText", "type": "text", "label": "心愿文字", "default": "心愿成真" },
+    { "key": "starColor", "type": "color", "label": "流星颜色", "default": "#ffe66d" },
+    { "key": "streakCount", "type": "range", "label": "流星数", "min": 1, "max": 6, "default": 3, "unit": "条" },
+    { "key": "backgroundImage", "type": "upload", "label": "底图", "accept": "image/*", "maxSize": 5242880 }
+  ]
+}
+</script>
+<style>
+:root{
+  --wish-text:"心愿成真";
+  --star-color:#ffe66d;
+  --streak-count:3;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{overflow:hidden;position:relative;background:#05081c}
+.bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
+  background:linear-gradient(180deg,#0a1030,#05081c)}
+.veil{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(3,5,22,.30),rgba(3,5,22,.66))}
+.stars{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.star{position:absolute;border-radius:50%;background:#fff;will-change:transform,opacity;
+  animation:twinkle var(--dur) ease-in-out infinite;animation-delay:var(--delay)}
+@keyframes twinkle{0%,100%{opacity:.12;transform:scale(.75)}50%{opacity:1;transform:scale(1.2)}}
+#stage{position:fixed;inset:0;width:100%;height:100%;z-index:2;display:block;cursor:crosshair}
+.hint{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:3;
+  color:rgba(255,255,255,.5);font-size:13px;letter-spacing:3px;pointer-events:none;user-select:none;
+  transition:opacity .8s ease}
+.hint.gone{opacity:0}
+/* 心愿文字：浮现渐隐循环 */
+.wish{position:fixed;z-index:3;pointer-events:none;white-space:nowrap;
+  font-family:"Noto Serif SC","Songti SC","STSong",serif;
+  font-size:clamp(22px,4.6vw,34px);font-weight:800;letter-spacing:6px;
+  color:var(--star-color);
+  text-shadow:0 0 14px var(--star-color),0 0 34px rgba(255,230,109,.5);
+  animation:wishPop 2.9s ease-in-out forwards}
+@keyframes wishPop{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}
+  14%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}
+  22%{transform:translate(-50%,-50%) scale(1)}
+  42%{opacity:1}
+  54%{opacity:0;transform:translate(-50%,-58%) scale(1)}
+  66%{opacity:1;transform:translate(-50%,-58%) scale(1.02)}
+  80%{opacity:0}
+  100%{opacity:0;transform:translate(-50%,-70%) scale(1.02)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<img class="bg" data-image="backgroundImage" alt=""
+  src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='640'%20height='960'%3E%3Cdefs%3E%3ClinearGradient%20id='n'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%230a1030'/%3E%3Cstop%20offset='.55'%20stop-color='%230b1236'/%3E%3Cstop%20offset='1'%20stop-color='%2305081c'/%3E%3C/linearGradient%3E%3CradialGradient%20id='m'%20cx='72%25'%20cy='18%25'%3E%3Cstop%20offset='0'%20stop-color='%23ffe9a8'/%3E%3Cstop%20offset='1'%20stop-color='%23ffe9a8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='640'%20height='960'%20fill='url(%23n)'/%3E%3Ccircle%20cx='460'%20cy='150'%20r='52'%20fill='url(%23m)'/%3E%3Ccircle%20cx='460'%20cy='150'%20r='64'%20fill='none'%20stroke='%23fff3d6'%20stroke-width='2'/%3E%3Cpath%20d='M0%20620%20Q140%20560%20320%20600%20T640%20570%20L640%20960%20L0%20960%20Z'%20fill='%23000'%20opacity='.45'/%3E%3Cpath%20d='M0%20740%20Q180%20690%20360%20720%20T640%20700%20L640%20960%20L0%20960%20Z'%20fill='%23000'%20opacity='.35'/%3E%3C/svg%3E">
+<div class="veil"></div>
+<div class="stars" id="stars"></div>
+<canvas id="stage"></canvas>
+<div class="hint" id="hint">点击屏幕，放一颗流星，许个愿</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  /* 静态星星 */
+  var starColor = cssVar('--star-color') || '#ffe66d';
+  var starLayer = document.getElementById('stars');
+  (function buildStars() {
+    var n = 70, i, s;
+    for (i = 0; i < n; i++) {
+      s = document.createElement('i');
+      s.className = 'star';
+      var size = (0.8 + Math.random() * 2).toFixed(2);
+      s.style.cssText = 'left:' + (Math.random() * 100).toFixed(2) + '%;top:' + (Math.random() * 100).toFixed(2) + '%;'
+        + 'width:' + size + 'px;height:' + size + 'px;'
+        + '--dur:' + (2 + Math.random() * 4).toFixed(2) + 's;--delay:-' + (Math.random() * 5).toFixed(2) + 's;'
+        + (Math.random() < 0.22 ? 'background:' + starColor + ';' : '');
+      starLayer.appendChild(s);
+    }
+  })();
+
+  /* 流星 Canvas */
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var meteors = [];
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function spawnMeteor(sx, sy) {
+    var leftish = Math.random() < 0.3;
+    meteors.push({
+      x: sx, y: sy,
+      vx: (leftish ? -1 : 1) * rand(6.5, 10.5),
+      vy: rand(4.5, 8.5),
+      trail: [],
+      life: 1,
+      decay: rand(0.006, 0.013),
+      head: rand(1.8, 3)
+    });
+  }
+
+  function burstAt(x, y) {
+    var c = parseInt(cssVar('--streak-count'), 10);
+    if (!isFinite(c) || c < 1) c = 3;
+    var i;
+    for (i = 0; i < c; i++) {
+      spawnMeteor(x + rand(-90, 90), y - rand(10, 100));
+    }
+    /* 心愿文字浮现渐隐 */
+    var old = document.querySelectorAll('.wish');
+    var j;
+    for (j = 0; j < old.length; j++) old[j].remove();
+    var w = document.createElement('div');
+    w.className = 'wish';
+    w.textContent = (document.querySelector('[data-text="wishText"]') || {}).textContent || '心愿成真';
+    w.style.left = x + 'px';
+    w.style.top = y + 'px';
+    document.body.appendChild(w);
+    setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 2950);
+    var hint = document.getElementById('hint');
+    if (hint) hint.classList.add('gone');
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    var i, j;
+    for (i = meteors.length - 1; i >= 0; i--) {
+      var m = meteors[i];
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.vy += 0.045 * dt;
+      m.trail.push({ x: m.x, y: m.y });
+      if (m.trail.length > 16) m.trail.shift();
+      m.life -= m.decay * dt;
+      if (m.life <= 0 || m.y > H + 60 || m.x < -80 || m.x > W + 80) {
+        meteors.splice(i, 1);
+        continue;
+      }
+      /* 拖尾 */
+      for (j = 1; j < m.trail.length; j++) {
+        var p0 = m.trail[j - 1], p1 = m.trail[j];
+        var a = (j / m.trail.length) * m.life;
+        ctx.strokeStyle = 'rgba(255,255,255,' + (a * 0.55).toFixed(3) + ')';
+        ctx.lineWidth = (j / m.trail.length) * m.head + 0.4;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      /* 头部光点 */
+      var head = m.trail[m.trail.length - 1];
+      var grad = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, m.head * 5);
+      grad.addColorStop(0, 'rgba(255,255,255,' + m.life.toFixed(3) + ')');
+      grad.addColorStop(0.35, hexA(starColor, m.life * 0.8));
+      grad.addColorStop(1, hexA(starColor, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, m.head * 5, 0, 6.283);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+  }
+  function hexA(hex, a) {
+    var m = hex.replace('#', '');
+    if (m.length === 3) m = m[0] + m[0] + m[1] + m[1] + m[2] + m[2];
+    var n = parseInt(m, 16);
+    if (isNaN(n)) return 'rgba(255,230,109,' + a + ')';
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  requestAnimationFrame(frame);
+
+  /* 环境流星：偶尔自上方划过 */
+  setInterval(function () {
+    if (document.hidden) return;
+    spawnMeteor(rand(W * 0.05, W * 0.7), rand(-20, H * 0.18));
+  }, 3400);
+
+  /* 互动：click + touchstart（passive），600ms 内去重 */
+  var lastTouch = 0;
+  window.addEventListener('touchstart', function (e) {
+    lastTouch = Date.now();
+    if (e.touches[0]) burstAt(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  window.addEventListener('click', function (e) {
+    if (Date.now() - lastTouch < 600) return;
+    burstAt(e.clientX, e.clientY);
+  });
+})();
+</script>
+</body>
+</html>

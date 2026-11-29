@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>极光背景</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "极光背景",
+  "category": "背景",
+  "description": "全屏深色底上，多层模糊渐变色块缓慢漂移变形，营造极光氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='#07071a'/><defs><linearGradient id='a' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#00f5d4'/><stop offset='1' stop-color='#9b5de5'/></linearGradient></defs><path d='M0 32 Q28 10 56 30 T120 22 L120 68 L0 68 Z' fill='url(#a)' opacity='.85'/><path d='M0 48 Q36 26 72 46 T120 38 L120 68 L0 68 Z' fill='url(#a)' opacity='.4'/></svg>",
+  "params": [
+    { "key": "colorPrimary", "type": "color", "label": "主色", "default": "#00f5d4" },
+    { "key": "colorSecondary", "type": "color", "label": "辅色", "default": "#9b5de5" },
+    { "key": "flowSpeed", "type": "range", "min": 1, "max": 10, "step": 0.5, "default": 4, "unit": "级" }
+  ]
+}
+</script>
+<style>
+:root {
+  --color-primary: #00f5d4;
+  --color-secondary: #9b5de5;
+  --flow-speed: 4;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  overflow: hidden;
+  background: radial-gradient(1200px 800px at 50% -10%, #10102a 0%, #07071a 55%, #04040e 100%);
+}
+.aurora { position: fixed; inset: 0; overflow: hidden; }
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  will-change: transform;
+  animation-duration: 5s;
+  animation-duration: calc(20s / var(--flow-speed));
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.blob.b1 {
+  left: -12vw; top: -18vw; width: 64vw; height: 64vw;
+  background: radial-gradient(circle at 38% 34%,
+    var(--color-primary) 0%,
+    color-mix(in srgb, var(--color-primary) 55%, transparent) 45%,
+    transparent 70%);
+  opacity: 0.55;
+  animation-name: drift1;
+}
+.blob.b2 {
+  right: -14vw; bottom: -16vw; width: 70vw; height: 70vw;
+  background: radial-gradient(circle at 62% 66%,
+    var(--color-secondary) 0%,
+    color-mix(in srgb, var(--color-secondary) 55%, transparent) 45%,
+    transparent 70%);
+  opacity: 0.5;
+  animation-name: drift2;
+}
+.blob.b3 {
+  left: 24vw; top: -10vw; width: 46vw; height: 46vw;
+  background: radial-gradient(circle at 50% 40%,
+    color-mix(in srgb, var(--color-primary) 85%, #ffffff) 0%,
+    var(--color-primary) 40%,
+    transparent 72%);
+  opacity: 0.42;
+  animation-name: drift3;
+}
+.blob.b4 {
+  left: -16vw; bottom: -12vw; width: 56vw; height: 56vw;
+  background: radial-gradient(circle at 40% 60%,
+    var(--color-secondary) 0%,
+    color-mix(in srgb, var(--color-secondary) 60%, var(--color-primary)) 45%,
+    transparent 72%);
+  opacity: 0.46;
+  animation-name: drift4;
+}
+.blob.b5 {
+  right: 8vw; top: 18vh; width: 40vw; height: 40vw;
+  background: radial-gradient(circle at 50% 50%,
+    color-mix(in srgb, var(--color-primary) 50%, var(--color-secondary)) 0%,
+    transparent 70%);
+  opacity: 0.38;
+  animation-name: drift5;
+}
+@keyframes drift1 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(14vw, 10vh) scale(1.28); }
+}
+@keyframes drift2 {
+  from { transform: translate(0, 0) scale(1.15); }
+  to { transform: translate(-12vw, -8vh) scale(0.9); }
+}
+@keyframes drift3 {
+  from { transform: translate(0, 0) scale(0.95) rotate(0deg); }
+  to { transform: translate(8vw, -12vh) scale(1.3) rotate(18deg); }
+}
+@keyframes drift4 {
+  from { transform: translate(0, 0) scale(1.1); }
+  to { transform: translate(-10vw, 12vh) scale(0.92); }
+}
+@keyframes drift5 {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(10vw, 6vh) scale(1.22); }
+}
+.curtain {
+  position: absolute;
+  top: -20%; bottom: -20%;
+  width: 26vw;
+  background: linear-gradient(180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--color-primary) 60%, transparent) 32%,
+    color-mix(in srgb, var(--color-secondary) 50%, transparent) 62%,
+    transparent 100%);
+  filter: blur(38px);
+  opacity: 0.32;
+  transform-origin: top center;
+  animation-duration: 5s;
+  animation-duration: calc(20s / var(--flow-speed));
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.curtain.c1 { left: 16%; animation-name: curtainSway; }
+.curtain.c2 { right: 20%; animation-name: curtainSway; animation-delay: -2.5s; }
+@keyframes curtainSway {
+  from { transform: skewX(-12deg) translateY(-4vh); }
+  to { transform: skewX(-4deg) translateY(6vh); }
+}
+.stars {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 22%, rgba(255,255,255,0.9), transparent 100%),
+    radial-gradient(1px 1px at 26% 64%, rgba(255,255,255,0.7), transparent 100%),
+    radial-gradient(1.4px 1.4px at 41% 14%, rgba(255,255,255,0.85), transparent 100%),
+    radial-gradient(1px 1px at 55% 42%, rgba(255,255,255,0.6), transparent 100%),
+    radial-gradient(1.2px 1.2px at 68% 20%, rgba(255,255,255,0.8), transparent 100%),
+    radial-gradient(1px 1px at 79% 56%, rgba(255,255,255,0.65), transparent 100%),
+    radial-gradient(1.4px 1.4px at 88% 30%, rgba(255,255,255,0.9), transparent 100%),
+    radial-gradient(1px 1px at 34% 82%, rgba(255,255,255,0.55), transparent 100%),
+    radial-gradient(1.2px 1.2px at 62% 76%, rgba(255,255,255,0.7), transparent 100%),
+    radial-gradient(1px 1px at 8% 48%, rgba(255,255,255,0.6), transparent 100%);
+  animation: twinkle 4.5s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+</style>
+</head>
+<body>
+<div class="aurora">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+  <div class="blob b4"></div>
+  <div class="blob b5"></div>
+  <div class="curtain c1"></div>
+  <div class="curtain c2"></div>
+</div>
+<div class="stars"></div>
+</body>
+</html>

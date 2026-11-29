@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>彩带礼炮</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "彩带礼炮",
+  "category": "互动",
+  "description": "深色派对底上点击即爆彩带彩纸，Canvas 双主色重力旋转渐隐，canvas-confetti 手感",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='g' cx='.5' cy='.4'><stop offset='0' stop-color='#2a0f3f'/><stop offset='1' stop-color='#0a0514'/></radialGradient></defs><rect width='120' height='68' fill='url(#g)'/><g opacity='.95'><rect x='20' y='14' width='7' height='12' fill='#ff6b6b' transform='rotate(20 23 20)'/><rect x='46' y='8' width='6' height='11' fill='#4ecdc4' transform='rotate(-30 49 13)'/><rect x='74' y='16' width='7' height='12' fill='#ff6b6b' transform='rotate(40 77 22)'/><rect x='98' y='10' width='6' height='11' fill='#4ecdc4' transform='rotate(-15 101 15)'/><circle cx='34' cy='40' r='4' fill='#4ecdc4'/><circle cx='62' cy='46' r='3.5' fill='#ff6b6b'/><circle cx='90' cy='42' r='4' fill='#4ecdc4'/><rect x='14' y='46' width='18' height='5' rx='2.5' fill='#ff6b6b' transform='rotate(24 23 48)'/><rect x='84' y='52' width='18' height='5' rx='2.5' fill='#4ecdc4' transform='rotate(-20 93 54)'/></g></svg>",
+  "params": [
+    { "key": "partyText", "type": "text", "label": "派对文字", "default": "Party Time!" },
+    { "key": "colorPrimary", "type": "color", "label": "主色", "default": "#ff6b6b" },
+    { "key": "colorSecondary", "type": "color", "label": "辅色", "default": "#4ecdc4" },
+    { "key": "burstCount", "type": "range", "label": "每次粒子数", "min": 60, "max": 300, "default": 150, "unit": "个" }
+  ]
+}
+</script>
+<style>
+:root{
+  --party-text:"Party Time!";
+  --color-primary:#ff6b6b;
+  --color-secondary:#4ecdc4;
+  --burst-count:150;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  overflow:hidden;position:relative;
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 42%, rgba(255,107,107,.14), transparent 62%),
+    radial-gradient(ellipse 60% 45% at 12% 88%, rgba(78,205,196,.12), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 88% 12%, rgba(155,93,229,.14), transparent 60%),
+    linear-gradient(165deg,#1c0f2e 0%,#140820 48%,#0a0514 100%);
+}
+#stage{position:fixed;inset:0;width:100%;height:100%;z-index:2;display:block;cursor:crosshair}
+.party{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.party-text{
+  font-size:clamp(44px,11vw,96px);font-weight:900;letter-spacing:.01em;line-height:1.05;
+  background:linear-gradient(100deg,var(--color-primary) 10%,var(--color-secondary) 60%,var(--color-primary) 95%);
+  background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 8px 26px rgba(255,107,107,.35)) drop-shadow(0 2px 2px rgba(0,0,0,.4));
+  animation:slide 5s ease-in-out infinite}
+@keyframes slide{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.party-sub{margin-top:14px;font-size:14px;letter-spacing:6px;color:rgba(255,255,255,.42)}
+.hint{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:3;
+  color:rgba(255,255,255,.4);font-size:13px;letter-spacing:3px;pointer-events:none;
+  transition:opacity .6s ease;user-select:none}
+.hint.gone{opacity:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="party">
+  <h1 class="party-text"><span data-text="partyText">Party Time!</span></h1>
+  <p class="party-sub">· TAP · ANYWHERE ·</p>
+</div>
+<canvas id="stage"></canvas>
+<div class="hint" id="hint">点击任意位置，礼炮齐发</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function hexToRgb(hex) {
+    var m = hex.replace('#', '');
+    if (m.length === 3) m = m[0] + m[0] + m[1] + m[1] + m[2] + m[2];
+    var n = parseInt(m, 16);
+    if (isNaN(n)) return [255, 107, 107];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  var C1 = hexToRgb(cssVar('--color-primary'));
+  var C2 = hexToRgb(cssVar('--color-secondary'));
+  function pickColor(i) {
+    return (i % 2 === 0) ? C1 : C2;
+  }
+  function rgba(c, a) {
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+  }
+
+  var particles = [];
+  var flashes = [];
+  var MAX = 1400;
+
+  function burst(x, y, count) {
+    var n = Math.round(count);
+    if (n < 1) n = 1;
+    for (var i = 0; i < n; i++) {
+      if (particles.length > MAX) particles.shift();
+      var ang = Math.random() * Math.PI * 2;
+      var spd = rand(2.4, 9.5) * (0.6 + Math.random() * 0.9);
+      var type = i % 3;
+      var w, h;
+      if (type === 0) { w = rand(5, 11); h = rand(3, 6); }        /* 方形彩纸 */
+      else if (type === 1) { w = rand(2.5, 5.5); h = w; }          /* 圆形彩点 */
+      else { w = rand(14, 24); h = rand(4.5, 7); }                 /* 长彩带 */
+      var c = pickColor(i);
+      if (Math.random() < 0.08) c = [255, 255, 255];                /* 少量白色亮片 */
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - rand(0.6, 3.4),
+        w: w, h: h, type: type, color: c,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: rand(-0.32, 0.32),
+        life: 1,
+        decay: rand(0.008, 0.017),
+        wobble: rand(0, Math.PI * 2)
+      });
+    }
+    flashes.push({ x: x, y: y, r: 6, life: 1 });
+  }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+    var t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+
+    /* 爆心闪光环 */
+    for (var f = flashes.length - 1; f >= 0; f--) {
+      var fl = flashes[f];
+      fl.r += 5.2 * dt;
+      fl.life -= 0.06 * dt;
+      if (fl.life <= 0) { flashes.splice(f, 1); continue; }
+      ctx.strokeStyle = 'rgba(255,255,255,' + (fl.life * 0.5).toFixed(3) + ')';
+      ctx.lineWidth = 2.4 * fl.life;
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, fl.r, 0, 6.283);
+      ctx.stroke();
+    }
+
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.vy += 0.16 * dt;                 /* 重力 */
+      p.vx *= Math.pow(0.985, dt);       /* 空气阻力 */
+      p.vy *= Math.pow(0.99, dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.rotSpeed * dt;
+      p.wobble += 0.12 * dt;
+      p.life -= p.decay * dt;
+      if (p.life <= 0 || p.y > H + 40) {
+        particles.splice(i, 1);
+        continue;
+      }
+      var alpha = Math.min(1, p.life * 1.6);
+      ctx.save();
+      ctx.translate(p.x + Math.sin(p.wobble) * 1.6, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = rgba(p.color, alpha);
+      if (p.type === 1) {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.w, 0, 6.283);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      }
+      ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* 环境礼炮：每隔几秒自动小爆发，画面始终有生气 */
+  function ambient() {
+    var c = parseInt(cssVar('--burst-count'), 10);
+    if (!isFinite(c)) c = 150;
+    burst(rand(W * 0.15, W * 0.85), rand(H * 0.25, H * 0.6), Math.round(c * 0.42));
+  }
+  setInterval(function () {
+    if (document.hidden) return;
+    ambient();
+  }, 3800);
+
+  /* 互动：click + touchstart（passive），600ms 内去重 */
+  var lastTouch = 0;
+  function burstAt(x, y) {
+    var c = parseInt(cssVar('--burst-count'), 10);
+    if (!isFinite(c) || c < 1) c = 150;
+    burst(x, y, c);
+    var hint = document.getElementById('hint');
+    if (hint) hint.classList.add('gone');
+  }
+  window.addEventListener('touchstart', function (e) {
+    lastTouch = Date.now();
+    if (e.touches[0]) burstAt(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  window.addEventListener('click', function (e) {
+    if (Date.now() - lastTouch < 600) return;
+    burstAt(e.clientX, e.clientY);
+  });
+})();
+</script>
+</body>
+</html>

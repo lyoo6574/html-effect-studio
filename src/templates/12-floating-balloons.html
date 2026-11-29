@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>升空气球</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "升空气球",
+  "category": "背景",
+  "description": "上传底图后，气球自底部缓缓升起、左右轻摆并循环，颜色为主色的深浅变体",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='#c9e8f5'/><ellipse cx='34' cy='26' rx='13' ry='16' fill='#ff8fab'/><path d='M34 42 L34 58' stroke='#d96a8b' stroke-width='1.5'/><ellipse cx='88' cy='34' rx='11' ry='14' fill='#ffb3c6'/><path d='M88 48 L88 62' stroke='#d96a8b' stroke-width='1.5'/></svg>",
+  "params": [
+    { "key": "balloonCount", "type": "range", "min": 5, "max": 30, "step": 1, "default": 15, "unit": "个" },
+    { "key": "colorPrimary", "type": "color", "label": "气球主色", "default": "#ff8fab" },
+    { "key": "backgroundImage", "type": "upload", "label": "底图", "accept": "image/*", "maxSize": 5242880 }
+  ]
+}
+</script>
+<style>
+:root {
+  --balloon-count: 15;
+  --color-primary: #ff8fab;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  overflow: hidden;
+  background: linear-gradient(180deg, #8fd3f4 0%, #c9e8f5 55%, #ffe3c2 100%);
+}
+.bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+.balloons {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: none;
+}
+.balloon {
+  position: absolute;
+  bottom: -170px;
+  left: 0;
+  animation: rise var(--dur, 12s) linear infinite;
+  animation-delay: var(--delay, 0s);
+  will-change: transform;
+}
+@keyframes rise {
+  from { transform: translateY(0); }
+  to { transform: translateY(-118vh); }
+}
+.balloon .body {
+  position: relative;
+  width: var(--size, 54px);
+  height: calc(var(--size, 54px) * 1.2);
+  border-radius: 50% 50% 50% 50% / 56% 56% 44% 44%;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 42%),
+    var(--balloon-color, var(--color-primary));
+  box-shadow: inset -8px -12px 20px rgba(0, 0, 0, 0.16);
+  transform-origin: 50% 12%;
+  animation: sway var(--sway-dur, 3.5s) ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from { transform: rotate(-4.5deg); }
+  to { transform: rotate(4.5deg); }
+}
+.balloon .knot {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 10px solid var(--balloon-color, var(--color-primary));
+  filter: brightness(0.82);
+}
+.balloon .string {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 9px);
+  width: 2px;
+  height: 74px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: linear-gradient(180deg,
+    var(--balloon-color, var(--color-primary)) 0%, transparent 92%);
+  transform-origin: top center;
+  animation: stringWave 2.6s ease-in-out infinite alternate;
+}
+@keyframes stringWave {
+  from { transform: rotate(7deg); }
+  to { transform: rotate(-7deg); }
+}
+</style>
+</head>
+<body>
+<img class="bg" data-image="backgroundImage" alt=""
+  src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='960'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%238fd3f4'/%3E%3Cstop offset='0.55' stop-color='%23c9e8f5'/%3E%3Cstop offset='1' stop-color='%23ffe3c2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='640' height='960' fill='url(%23s)'/%3E%3Ccircle cx='520' cy='150' r='46' fill='%23fff3d6' opacity='.9'/%3E%3Cpath d='M0 700 Q160 640 320 690 T640 660 L640 960 L0 960 Z' fill='%23ffffff' opacity='.55'/%3E%3Cpath d='M0 790 Q200 740 400 775 T640 755 L640 960 L0 960 Z' fill='%23ffffff' opacity='.35'/%3E%3C/svg%3E">
+<div class="balloons" id="balloons"></div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var layer = document.getElementById('balloons');
+
+  function readVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  function toRgb(hex) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) {
+      hex = hex.split('').map(function (c) { return c + c; }).join('');
+    }
+    var n = parseInt(hex, 16);
+    if (isNaN(n)) return [255, 143, 171];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mix(c1, c2, t) {
+    return 'rgb(' + Math.round(c1[0] + (c2[0] - c1[0]) * t) + ','
+                 + Math.round(c1[1] + (c2[1] - c1[1]) * t) + ','
+                 + Math.round(c1[2] + (c2[2] - c1[2]) * t) + ')';
+  }
+  function variantColor(base, i, total) {
+    var t = i / Math.max(1, total - 1);
+    var c = mix(base, [255, 255, 255], 0.12 + t * 0.42);
+    var dark = Math.sin(i * 2.7) * 0.14;
+    if (dark > 0) c = mix(c, [0, 0, 0], dark);
+    return c;
+  }
+  function build() {
+    var count = parseFloat(readVar('--balloon-count'));
+    if (!isFinite(count) || count < 1) count = 15;
+    count = Math.round(count);
+    layer.innerHTML = '';
+    for (var i = 0; i < count; i++) {
+      var b = document.createElement('div');
+      b.className = 'balloon';
+      var size = 38 + Math.random() * 38;
+      b.style.setProperty('--size', size.toFixed(0) + 'px');
+      b.style.setProperty('--balloon-color',
+        variantColor(toRgb(readVar('--color-primary')), i, count));
+      b.style.setProperty('--dur', (9 + Math.random() * 9).toFixed(2) + 's');
+      b.style.setProperty('--delay', (-Math.random() * 16).toFixed(2) + 's');
+      b.style.setProperty('--sway-dur', (2.6 + Math.random() * 2.4).toFixed(2) + 's');
+      b.style.left = (2 + Math.random() * 94).toFixed(2) + '%';
+      b.innerHTML = '<div class="body"><i class="knot"></i><i class="string"></i></div>';
+      layer.appendChild(b);
+    }
+  }
+  build();
+  /* 注：平台通过 iframe srcdoc 整体重载实现参数更新，无需局部热更新 */
+})();
+</script>
+</body>
+</html>

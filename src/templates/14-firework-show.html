@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>烟花大会</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "烟花大会",
+  "category": "互动",
+  "description": "深邃夜空按设定间隔自动绽放双色烟花，点击立即发射，粒子放射带重力拖尾渐隐",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#141b3c'/><stop offset='1' stop-color='#05070f'/></linearGradient></defs><rect width='120' height='68' fill='url(%23g)'/><g stroke='#ff6b6b' stroke-width='1.6' stroke-linecap='round' opacity='.9'><line x1='44' y1='36' x2='30' y2='24'/><line x1='44' y1='36' x2='58' y2='22'/><line x1='44' y1='36' x2='26' y2='44'/><line x1='44' y1='36' x2='62' y2='40'/></g><g stroke='#ffd166' stroke-width='1.6' stroke-linecap='round' opacity='.9'><line x1='82' y1='30' x2='70' y2='18'/><line x1='82' y1='30' x2='94' y2='16'/><line x1='82' y1='30' x2='66' y2='34'/><line x1='82' y1='30' x2='96' y2='36'/><line x1='82' y1='30' x2='82' y2='12'/><line x1='82' y1='30' x2='82' y2='48'/></g><circle cx='44' cy='36' r='2.2' fill='#ffe3e3'/><circle cx='82' cy='30' r='2.2' fill='#fff3cf'/></svg>",
+  "params": [
+    { "key": "colorPrimary", "type": "color", "label": "主色", "default": "#ff6b6b" },
+    { "key": "colorSecondary", "type": "color", "label": "辅色", "default": "#ffd166" },
+    { "key": "particleCount", "type": "range", "label": "每朵粒子数", "min": 40, "max": 200, "default": 90, "unit": "个" },
+    { "key": "fireInterval", "type": "range", "label": "发射间隔", "min": 300, "max": 3000, "default": 1000, "unit": "毫秒" }
+  ]
+}
+</script>
+<style>
+:root {
+  --color-primary: #ff6b6b;
+  --color-secondary: #ffd166;
+  --particle-count: 90;
+  --fire-interval: 1000;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: radial-gradient(ellipse at 50% -10%, #1c2650 0%, #101a38 45%, #070b1c 100%);
+}
+.moon {
+  position: fixed;
+  top: 7%;
+  right: 9%;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #fffdf2 0%, #f4eecb 55%, #d9d09c 100%);
+  box-shadow: 0 0 40px rgba(255, 244, 214, 0.35), 0 0 110px rgba(255, 244, 214, 0.18);
+  z-index: 0;
+  pointer-events: none;
+  animation: moonGlow 6s ease-in-out infinite;
+}
+@keyframes moonGlow {
+  0%, 100% { box-shadow: 0 0 40px rgba(255, 244, 214, 0.35), 0 0 110px rgba(255, 244, 214, 0.18); }
+  50% { box-shadow: 0 0 56px rgba(255, 244, 214, 0.5), 0 0 140px rgba(255, 244, 214, 0.26); }
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+  cursor: crosshair;
+}
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 13px;
+  letter-spacing: 2px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 2;
+  animation: hintFloat 2.8s ease-in-out infinite;
+}
+@keyframes hintFloat {
+  0%, 100% { transform: translateX(-50%) translateY(0); opacity: .5; }
+  50% { transform: translateX(-50%) translateY(-4px); opacity: .85; }
+}
+@media (prefers-reduced-motion: reduce) { .hint, .moon { animation: none; } }
+</style>
+</head>
+<body>
+<div class="moon" aria-hidden="true"></div>
+<canvas id="stage"></canvas>
+<div class="hint">点击页面任意位置立即发射 · 自动绽放中</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var COUNT = Math.max(40, Math.min(200, parseInt(cssVar('--particle-count'), 10) || 90));
+  var INTERVAL = Math.max(300, Math.min(3000, parseInt(cssVar('--fire-interval'), 10) || 1000));
+
+  function hexToHsl(hex) {
+    var m = hex.replace('#', '');
+    if (m.length === 3) m = m[0] + m[0] + m[1] + m[1] + m[2] + m[2];
+    var r = parseInt(m.slice(0, 2), 16) / 255;
+    var g = parseInt(m.slice(2, 4), 16) / 255;
+    var b = parseInt(m.slice(4, 6), 16) / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s * 100, l * 100];
+  }
+  var H1 = hexToHsl(cssVar('--color-primary') || '#ff6b6b');
+  var H2 = hexToHsl(cssVar('--color-secondary') || '#ffd166');
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function hsla(h, s, l, a) {
+    return 'hsla(' + h.toFixed(1) + ',' + s.toFixed(1) + '%,' + l.toFixed(1) + '%,' + a + ')';
+  }
+
+  // 夜空星星
+  var stars = [];
+  (function () {
+    for (var i = 0; i < 70; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.7,
+        r: rand(0.4, 1.4),
+        phase: rand(0, Math.PI * 2),
+        freq: rand(0.5, 1.6)
+      });
+    }
+  })();
+
+  var rockets = [];
+  var sparks = [];
+  var flashes = [];
+
+  function explode(x, y, scheme) {
+    flashes.push({ x: x, y: y, r: 4, life: 1, scheme: scheme });
+    for (var i = 0; i < COUNT; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var spd = rand(1.1, 5.6);
+      var spark = Math.random() < 0.14;
+      var hueBase = (i % 2 ? H1 : H2)[0] + rand(-14, 14);
+      var satBase = (i % 2 ? H1 : H2)[1] * rand(0.65, 1);
+      sparks.push({
+        x: x, y: y, px: x, py: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: spark ? rand(0.7, 1.4) : rand(1.4, 2.8),
+        life: 1,
+        decay: rand(0.008, 0.02),
+        hue: hueBase,
+        sat: satBase,
+        light: spark ? 90 : rand(52, 76)
+      });
+    }
+  }
+
+  function launch(tx, ty) {
+    if (rockets.length > 6) return;
+    rockets.push({
+      x: tx + rand(-30, 30),
+      y: H + 8,
+      tx: tx,
+      ty: ty != null ? ty : rand(H * 0.12, H * 0.45),
+      trail: []
+    });
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+    var t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+
+    // 星星
+    for (var s = 0; s < stars.length; s++) {
+      var st = stars[s];
+      ctx.globalAlpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * st.freq + st.phase));
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, 6.283);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'lighter';
+
+    var i, j;
+    for (i = rockets.length - 1; i >= 0; i--) {
+      var rk = rockets[i];
+      rk.y -= ((H + 8 - rk.ty) / 55) * dt;
+      rk.x += (rk.tx - rk.x) * 0.045 * dt;
+      rk.trail.push({ x: rk.x, y: rk.y });
+      if (rk.trail.length > 14) rk.trail.shift();
+      for (j = 1; j < rk.trail.length; j++) {
+        var p0 = rk.trail[j - 1], p1 = rk.trail[j];
+        ctx.strokeStyle = hsla(45, 90, 82, (j / rk.trail.length) * 0.7);
+        ctx.lineWidth = 2.2 * (j / rk.trail.length) + 0.4;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(rk.x, rk.y, 2.2, 0, 6.283);
+      ctx.fill();
+      if (rk.y <= rk.ty) {
+        explode(rk.x, rk.y, Math.random() < 0.5 ? 0 : 1);
+        rockets.splice(i, 1);
+      }
+    }
+
+    for (i = sparks.length - 1; i >= 0; i--) {
+      var sp = sparks[i];
+      sp.px = sp.x;
+      sp.py = sp.y;
+      sp.vy += 0.05 * dt;
+      var f = Math.pow(0.985, dt);
+      sp.vx *= f;
+      sp.vy *= f;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.life -= sp.decay * dt;
+      if (sp.life <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      ctx.strokeStyle = hsla(sp.hue, sp.sat, sp.light, sp.life);
+      ctx.lineWidth = sp.size;
+      ctx.beginPath();
+      ctx.moveTo(sp.px, sp.py);
+      ctx.lineTo(sp.x, sp.y);
+      ctx.stroke();
+    }
+
+    for (i = flashes.length - 1; i >= 0; i--) {
+      var fl = flashes[i];
+      fl.r += 2.4 * dt;
+      fl.life -= 0.07 * dt;
+      if (fl.life <= 0) {
+        flashes.splice(i, 1);
+        continue;
+      }
+      var base = fl.scheme ? H2 : H1;
+      var grad = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, fl.r);
+      grad.addColorStop(0, hsla(base[0], base[1], 80, fl.life * 0.55));
+      grad.addColorStop(1, hsla(base[0], base[1], 80, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, fl.r, 0, 6.283);
+      ctx.fill();
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  setInterval(function () {
+    launch(rand(W * 0.12, W * 0.88));
+  }, INTERVAL);
+
+  var lastTouch = 0;
+  window.addEventListener('touchstart', function (e) {
+    lastTouch = Date.now();
+    if (e.touches && e.touches[0]) {
+      var ty = Math.min(e.touches[0].clientY, H * 0.6);
+      launch(e.touches[0].clientX, ty);
+    }
+  }, { passive: true });
+  window.addEventListener('click', function (e) {
+    if (Date.now() - lastTouch < 600) return; // 触屏已处理，忽略随后的合成 click
+    var ty = Math.min(e.clientY, H * 0.6);
+    launch(e.clientX, ty);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>雨夜霓虹</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "雨夜霓虹",
+  "category": "氛围",
+  "description": "深色雨夜 Canvas 雨丝斜落、地面涟漪荡漾，底部霓虹大字多层发光微闪，赛博氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#04121a'/><stop offset='1' stop-color='#02060a'/></linearGradient></defs><rect width='120' height='68' fill='url(%23g)'/><g stroke='%2300f5d4' stroke-width='1' opacity='.75'><line x1='20' y1='8' x2='14' y2='24'/><line x1='52' y1='4' x2='46' y2='22'/><line x1='84' y1='10' x2='78' y2='28'/><line x1='104' y1='6' x2='98' y2='24'/></g><ellipse cx='34' cy='52' rx='10' ry='3' fill='none' stroke='%2300f5d4' stroke-width='.8' opacity='.6'/><ellipse cx='86' cy='58' rx='7' ry='2' fill='none' stroke='%2300f5d4' stroke-width='.8' opacity='.45'/><text x='60' y='44' font-size='11' font-weight='bold' fill='%2300f5d4' text-anchor='middle' opacity='.95'>NEON CITY</text></svg>",
+  "params": [
+    { "key": "neonText", "type": "text", "label": "霓虹文字", "default": "NEON CITY" },
+    { "key": "neonColor", "type": "color", "label": "霓虹颜色", "default": "#00f5d4" },
+    { "key": "rainCount", "type": "range", "label": "雨丝数量", "min": 50, "max": 200, "default": 100, "unit": "滴" },
+    { "key": "glowIntensity", "type": "range", "label": "发光强度", "min": 2, "max": 20, "default": 8, "unit": "px" }
+  ]
+}
+</script>
+<style>
+:root {
+  --neon-text: "NEON CITY";
+  --neon-color: #00f5d4;
+  --rain-count: 100;
+  --glow-intensity: 8px;
+  --neon-shadow: 0 0 4px #00f5d4, 0 0 8px #00f5d4, 0 0 16px #00f5d4, 0 0 28px #00f5d4, 0 0 42px #00f5d4;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:linear-gradient(#04121a 0%,#020a10 62%,#010508 100%);
+  overflow:hidden;
+}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
+.ground{
+  position:fixed;left:0;right:0;bottom:0;height:16vh;z-index:2;pointer-events:none;
+  background:linear-gradient(rgba(2,10,14,0) 0%,rgba(1,8,11,.72) 34%,#01060a 100%);
+}
+.ground::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,245,212,.5),transparent);
+}
+.neon-wrap{
+  position:fixed;left:0;right:0;bottom:9vh;z-index:3;text-align:center;pointer-events:none;
+}
+.neon{
+  display:inline-block;
+  font-size:clamp(34px,9vw,88px);
+  font-weight:900;letter-spacing:.12em;
+  color:var(--neon-color);
+  text-shadow:var(--neon-shadow);
+  white-space:nowrap;
+  animation:flicker 4.2s linear infinite;
+}
+.neon::after{
+  content:"";position:absolute;left:0;right:0;bottom:-14px;height:26px;
+  background:linear-gradient(var(--neon-color),transparent);
+  opacity:.16;filter:blur(9px);transform:scaleY(-.5);
+}
+@keyframes flicker{
+  0%,7%,9%,11%,15%,100%{opacity:1}
+  8%{opacity:.55}
+  10%{opacity:.85}
+  12%{opacity:.4}
+  40%{opacity:.96}
+  41%{opacity:.6}
+  42%{opacity:1}
+}
+.tagline{
+  margin-top:34px;color:rgba(160,220,230,.55);font-size:clamp(11px,2vw,14px);
+  letter-spacing:.42em;text-indent:.42em;
+}
+@media (prefers-reduced-motion:reduce){.neon{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="ground" aria-hidden="true"></div>
+<div class="neon-wrap">
+  <div class="neon"><span data-text="neonText">NEON CITY</span></div>
+  <p class="tagline">RAIN ON THE ASPHALT · 霓虹不眠</p>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var cs = getComputedStyle(root);
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, GROUND = 0;
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    GROUND = H * 0.84;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var rainCount = parseInt(cs.getPropertyValue('--rain-count'), 10);
+  if (!rainCount || isNaN(rainCount)) rainCount = 100;
+
+  var COLOR = cs.getPropertyValue('--neon-color').trim() || '#00f5d4';
+  var glow = parseFloat(cs.getPropertyValue('--glow-intensity'));
+  if (!glow || isNaN(glow)) glow = 8;
+
+  // JS 依据 --glow-intensity 与 --neon-color 拼多层 text-shadow
+  (function () {
+    var i = Math.max(2, glow);
+    var shadow = '0 0 ' + Math.round(i * 0.5) + 'px ' + COLOR + ',' +
+                 '0 0 ' + Math.round(i) + 'px ' + COLOR + ',' +
+                 '0 0 ' + Math.round(i * 2) + 'px ' + COLOR + ',' +
+                 '0 0 ' + Math.round(i * 3.5) + 'px ' + COLOR + ',' +
+                 '0 0 ' + Math.round(i * 5) + 'px ' + COLOR;
+    root.style.setProperty('--neon-shadow', shadow);
+  })();
+
+  var WIND = -3.2; // 雨丝斜向
+  var drops = [];
+  var ripples = [];
+
+  function makeDrop(fromTop) {
+    return {
+      x: Math.random() * (W + 220) - 110,
+      y: fromTop ? -Math.random() * H : Math.random() * GROUND,
+      len: 10 + Math.random() * 16,
+      speed: 7 + Math.random() * 7,
+      alpha: 0.18 + Math.random() * 0.4
+    };
+  }
+  for (var i = 0; i < rainCount; i++) drops.push(makeDrop(false));
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineWidth = 1;
+
+    for (var k = 0; k < drops.length; k++) {
+      var d = drops[k];
+      d.y += d.speed * dt;
+      d.x += WIND * dt;
+      if (d.y > GROUND) {
+        if (Math.random() < 0.16) {
+          ripples.push({ x: d.x, y: GROUND + Math.random() * (H - GROUND) * 0.4, r: 1, life: 1 });
+        }
+        var nd = makeDrop(true);
+        nd.x = Math.random() * (W + 220) - 110;
+        drops[k] = nd;
+        continue;
+      }
+      ctx.strokeStyle = 'rgba(150, 220, 235, ' + d.alpha.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x - WIND * 1.6, d.y - d.len);
+      ctx.stroke();
+    }
+
+    for (var j = ripples.length - 1; j >= 0; j--) {
+      var rp = ripples[j];
+      rp.r += 0.9 * dt;
+      rp.life -= 0.035 * dt;
+      if (rp.life <= 0) { ripples.splice(j, 1); continue; }
+      ctx.strokeStyle = 'rgba(0, 245, 212, ' + (rp.life * 0.5).toFixed(3) + ')';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.32, 0, 0, 6.283);
+      ctx.stroke();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

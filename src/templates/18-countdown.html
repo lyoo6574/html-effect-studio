@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新年倒计时</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "新年倒计时",
+  "category": "节日",
+  "description": "深色背景中央大数字实时跳动，天时分秒翻动微动画，双色发光标题在上",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#141021'/><stop offset='1' stop-color='#07050c'/></linearGradient></defs><rect width='120' height='68' fill='url(%23g)'/><text x='60' y='16' font-size='7' fill='%23ffd166' text-anchor='middle' letter-spacing='2'>新年倒计时</text><text x='60' y='42' font-size='15' font-weight='bold' fill='%23ffd166' text-anchor='middle'>12:08:42</text><text x='60' y='54' font-size='6' fill='%23ff006e' text-anchor='middle'>天 · 时 · 分 · 秒</text></svg>",
+  "params": [
+    { "key": "targetLabel", "type": "text", "label": "标题", "default": "新年倒计时" },
+    { "key": "colorPrimary", "type": "color", "label": "数字颜色", "default": "#ffd166" },
+    { "key": "accentColor", "type": "color", "label": "发光颜色", "default": "#ff006e" },
+    { "key": "size", "type": "range", "label": "数字字号", "min": 40, "max": 120, "default": 72, "unit": "px" }
+  ]
+}
+</script>
+<style>
+:root {
+  --target-label: "新年倒计时";
+  --color-primary: #ffd166;
+  --accent-color: #ff006e;
+  --size: 72px;
+  --accent-shadow: 0 0 10px #ff006e, 0 0 22px #ff006e, 0 0 42px #ff006e, 0 0 64px #ff006e;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(1100px 700px at 50% 40%,#171126 0%,#0b0714 55%,#050308 100%);
+  overflow:hidden;
+}
+.stage{position:relative;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px}
+.ring{
+  position:absolute;top:50%;left:50%;width:min(78vmin,620px);aspect-ratio:1;border-radius:50%;
+  transform:translate(-50%,-54%);pointer-events:none;
+  border:1px solid rgba(255,209,102,.28);
+  box-shadow:0 0 70px rgba(255,209,102,.1) inset,0 0 110px rgba(255,0,110,.08);
+  animation:ring 5s ease-in-out infinite;
+}
+.ring::before{
+  content:"";position:absolute;inset:12%;border-radius:50%;
+  border:1px dashed rgba(255,0,110,.35);animation:spin 30s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ring{0%,100%{transform:translate(-50%,-54%) scale(1)}50%{transform:translate(-50%,-54%) scale(1.045)}}
+.label{
+  position:relative;font-size:clamp(18px,3.6vw,30px);font-weight:800;letter-spacing:.5em;text-indent:.5em;
+  color:var(--color-primary);text-shadow:var(--accent-shadow);
+  animation:labelPulse 3.4s ease-in-out infinite;
+}
+@keyframes labelPulse{
+  0%,100%{text-shadow:var(--accent-shadow);transform:scale(1)}
+  50%{text-shadow:0 0 16px #ff006e,0 0 34px #ff006e,0 0 60px #ff006e,0 0 88px #ff006e;transform:scale(1.03)}
+}
+.clock{position:relative;display:flex;align-items:flex-start;gap:clamp(6px,1.6vw,18px)}
+.unit{display:flex;flex-direction:column;align-items:center;gap:10px}
+.digits{
+  font-size:var(--size);font-weight:900;line-height:1;color:var(--color-primary);
+  text-shadow:var(--accent-shadow);font-variant-numeric:tabular-nums;
+  display:flex;letter-spacing:.04em;
+}
+.digit{display:inline-block}
+.digit.flip{animation:flipIn .45s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes flipIn{
+  0%{transform:translateY(-.55em) scale(.72);opacity:.1;filter:blur(2px)}
+  60%{opacity:1}
+  100%{transform:none;opacity:1;filter:none}
+}
+.colon{
+  font-size:calc(var(--size) * .62);font-weight:900;color:var(--accent-color);
+  text-shadow:0 0 12px #ff006e;line-height:1.9;animation:colonBlink 1s steps(1) infinite;
+}
+@keyframes colonBlink{0%,49%{opacity:1}50%,100%{opacity:.25}}
+.unit-name{
+  font-size:clamp(10px,1.8vw,13px);letter-spacing:.4em;text-indent:.4em;
+  color:rgba(255,255,255,.55);font-weight:600;
+}
+.footer{
+  position:relative;color:rgba(255,255,255,.4);font-size:clamp(11px,2vw,14px);
+  letter-spacing:.3em;text-align:center;line-height:2;
+}
+.footer b{color:var(--color-primary);font-weight:700}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="ring" aria-hidden="true"></div>
+  <h1 class="label"><span data-text="targetLabel">新年倒计时</span></h1>
+  <div class="clock">
+    <div class="unit"><div class="digits" data-unit="d"></div><span class="unit-name">天</span></div>
+    <span class="colon">:</span>
+    <div class="unit"><div class="digits" data-unit="h"></div><span class="unit-name">时</span></div>
+    <span class="colon">:</span>
+    <div class="unit"><div class="digits" data-unit="m"></div><span class="unit-name">分</span></div>
+    <span class="colon">:</span>
+    <div class="unit"><div class="digits" data-unit="s"></div><span class="unit-name">秒</span></div>
+  </div>
+  <p class="footer">距离 <b>新年</b> 还有 · 时光不等人</p>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var cs = getComputedStyle(root);
+
+  var SIZE = parseInt(cs.getPropertyValue('--size'), 10);
+  if (!SIZE || isNaN(SIZE)) SIZE = 72;
+  SIZE = Math.max(40, Math.min(120, SIZE));
+  document.documentElement.style.setProperty('--size', SIZE + 'px');
+
+  var PRIMARY = cs.getPropertyValue('--color-primary').trim() || '#ffd166';
+  var ACCENT = cs.getPropertyValue('--accent-color').trim() || '#ff006e';
+  document.documentElement.style.setProperty('--color-primary', PRIMARY);
+  document.documentElement.style.setProperty('--accent-color', ACCENT);
+
+  // 双色发光：数字用主色，发光层用强调色
+  (function () {
+    var s = '0 0 ' + Math.round(SIZE * 0.14) + 'px ' + ACCENT + ',' +
+            '0 0 ' + Math.round(SIZE * 0.3) + 'px ' + ACCENT + ',' +
+            '0 0 ' + Math.round(SIZE * 0.55) + 'px ' + ACCENT + ',' +
+            '0 0 ' + Math.round(SIZE * 0.85) + 'px ' + ACCENT;
+    root.style.setProperty('--accent-shadow', s);
+  })();
+
+  var units = {
+    d: document.querySelector('[data-unit="d"]'),
+    h: document.querySelector('[data-unit="h"]'),
+    m: document.querySelector('[data-unit="m"]'),
+    s: document.querySelector('[data-unit="s"]')
+  };
+  var prev = { d: '', h: '', m: '', s: '' };
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  function setUnit(key, str) {
+    var box = units[key];
+    if (box.childElementCount !== str.length) {
+      box.innerHTML = '';
+      for (var i = 0; i < str.length; i++) {
+        var sp = document.createElement('span');
+        sp.className = 'digit';
+        sp.textContent = str[i];
+        box.appendChild(sp);
+      }
+      return;
+    }
+    for (var j = 0; j < str.length; j++) {
+      var el = box.children[j];
+      if (el.textContent !== str[j]) {
+        el.textContent = str[j];
+        el.classList.remove('flip');
+        void el.offsetWidth; // 重启动画
+        el.classList.add('flip');
+      }
+    }
+  }
+
+  function target() {
+    var now = new Date();
+    var next = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
+    return next.getTime() - now.getTime();
+  }
+
+  function tick() {
+    var diff = target();
+    if (diff <= 0) {
+      // 零点瞬间：庆祝后自动进入下一年
+      var label = document.querySelector('.label span');
+      label.textContent = '新年快乐';
+      setTimeout(function () {
+        label.textContent = document.querySelector('[data-text="targetLabel"]').textContent;
+        tick();
+      }, 3200);
+      return;
+    }
+    var sec = Math.floor(diff / 1000);
+    var d = Math.floor(sec / 86400);
+    var h = Math.floor((sec % 86400) / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    setUnit('d', pad(d));
+    setUnit('h', pad(h));
+    setUnit('m', pad(m));
+    setUnit('s', pad(s));
+    setTimeout(tick, 250);
+  }
+  tick();
+})();
+</script>
+</body>
+</html>

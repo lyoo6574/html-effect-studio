@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>金币雨</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "金币雨",
+  "category": "节日",
+  "description": "深红夜空底上金币旋转飘落，Canvas 金片高光与 $ 符号，伴星光粒子",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#3a0a12'/><stop offset='1' stop-color='#160309'/></linearGradient><radialGradient id='c' cx='.38' cy='.32'><stop offset='0' stop-color='#fff3c9'/><stop offset='.5' stop-color='#ffd166'/><stop offset='1' stop-color='#c98f1d'/></radialGradient></defs><rect width='120' height='68' fill='url(#g)'/><circle cx='30' cy='18' r='9' fill='url(#c)'/><circle cx='30' cy='18' r='9' fill='none' stroke='#fff' stroke-opacity='.35'/><text x='30' y='22' font-size='10' font-family='Georgia' font-weight='bold' text-anchor='middle' fill='#a96f14'>$</text><circle cx='74' cy='12' r='6' fill='url(#c)'/><circle cx='52' cy='38' r='7' fill='url(#c)' opacity='.85'/><circle cx='98' cy='44' r='5' fill='url(#c)' opacity='.7'/><g stroke='#fff3d6' stroke-width='1'><line x1='86' y1='26' x2='86' y2='32'/><line x1='83' y1='29' x2='89' y2='29'/></g></svg>",
+  "params": [
+    { "key": "coinCount", "type": "range", "label": "金币数量", "min": 30, "max": 150, "default": 80, "unit": "个" },
+    { "key": "coinColor", "type": "color", "label": "金币颜色", "default": "#ffd166" },
+    { "key": "sparkleColor", "type": "color", "label": "闪光颜色", "default": "#fff3d6" },
+    { "key": "backgroundImage", "type": "upload", "label": "底图", "accept": "image/*", "maxSize": 5242880 }
+  ]
+}
+</script>
+<style>
+:root{
+  --coin-count:80;
+  --coin-color:#ffd166;
+  --sparkle-color:#fff3d6;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{overflow:hidden;position:relative;background:#2a050f}
+.bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
+  background:linear-gradient(180deg,#3a0a12,#160309)}
+.veil{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(255,120,60,.16), transparent 60%),
+    linear-gradient(180deg,rgba(40,4,10,.10),rgba(30,2,8,.42))}
+#stage{position:fixed;inset:0;width:100%;height:100%;z-index:2;display:block}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<img class="bg" data-image="backgroundImage" alt=""
+  src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='640'%20height='960'%3E%3Cdefs%3E%3ClinearGradient%20id='r'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%233a0a12'/%3E%3Cstop%20offset='.6'%20stop-color='%2324070c'/%3E%3Cstop%20offset='1'%20stop-color='%23160309'/%3E%3C/linearGradient%3E%3CradialGradient%20id='l'%20cx='.5'%20cy='.12'%3E%3Cstop%20offset='0'%20stop-color='%23ffb26b'/%3E%3Cstop%20offset='1'%20stop-color='%23ffb26b'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='640'%20height='960'%20fill='url(%23r)'/%3E%3Cellipse%20cx='320'%20cy='90'%20rx='240'%20ry='130'%20fill='url(%23l)'/%3E%3Cpath%20d='M0%20680%20Q140%20620%20320%20660%20T640%20630%20L640%20960%20L0%20960%20Z'%20fill='%23000'%20opacity='.4'/%3E%3Cpath%20d='M0%20800%20Q180%20750%20360%20780%20T640%20760%20L640%20960%20L0%20960%20Z'%20fill='%23000'%20opacity='.3'/%3E%3C/svg%3E">
+<div class="veil"></div>
+<canvas id="stage"></canvas>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  /* 颜色工具 */
+  function hexToRgb(hex) {
+    var m = hex.replace('#', '');
+    if (m.length === 3) m = m[0] + m[0] + m[1] + m[1] + m[2] + m[2];
+    var n = parseInt(m, 16);
+    if (isNaN(n)) return [255, 209, 102];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mix(c, t, k) {
+    return 'rgb(' + Math.round(c[0] + (t[0] - c[0]) * k) + ','
+                 + Math.round(c[1] + (t[1] - c[1]) * k) + ','
+                 + Math.round(c[2] + (t[2] - c[2]) * k) + ')';
+  }
+  var coinBase = hexToRgb(cssVar('--coin-color'));
+  var coinLight = [255, 255, 255];
+  var coinDark = [0, 0, 0];
+  var sparkleColor = cssVar('--sparkle-color') || '#fff3d6';
+  var SP = hexToRgb(sparkleColor);
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var coins = [];
+  var sparkles = [];
+
+  function makeCoin(layer) {
+    var far = layer === 0;
+    var r = (far ? 12 : 22) + Math.random() * (far ? 12 : 22);
+    return {
+      x: Math.random() * W,
+      y: -r - Math.random() * H,
+      r: r,
+      speed: (far ? 0.7 : 1.5) + Math.random() * (far ? 0.9 : 1.6),
+      swayAmp: rand(far ? 14 : 26, far ? 30 : 60),
+      swayFreq: rand(0.4, 1.1),
+      phase: Math.random() * Math.PI * 2,
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: rand(0.02, 0.07) * (Math.random() < 0.5 ? -1 : 1),
+      alpha: far ? 0.55 : 1,
+      far: far,
+      sparkTimer: rand(0.4, 2.4)
+    };
+  }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function build() {
+    var n = parseInt(cssVar('--coin-count'), 10);
+    if (!isFinite(n) || n < 1) n = 80;
+    n = Math.round(n);
+    coins.length = 0;
+    sparkles.length = 0;
+    var far = Math.round(n * 0.4);
+    var i;
+    for (i = 0; i < far; i++) coins.push(makeCoin(0));
+    for (i = far; i < n; i++) coins.push(makeCoin(1));
+  }
+  build();
+
+  /* 注：平台通过 iframe srcdoc 整体重载实现参数更新，无需局部热更新 */
+
+  function drawSparkle(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.globalAlpha = s.life * 0.9;
+    ctx.strokeStyle = 'rgb(' + SP[0] + ',' + SP[1] + ',' + SP[2] + ')';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-s.size, 0); ctx.lineTo(s.size, 0);
+    ctx.moveTo(0, -s.size); ctx.lineTo(0, s.size);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,' + (s.life * 0.8).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.arc(0, 0, s.size * 0.32, 0, 6.283);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCoin(c, t) {
+    var sx = Math.cos(c.rot);
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.scale(Math.max(0.08, Math.abs(sx)), 1);
+    ctx.globalAlpha = c.alpha;
+    var r = c.r;
+    /* 金片主体 */
+    var grad = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.12, 0, 0, r * 1.05);
+    grad.addColorStop(0, mix(coinBase, coinLight, 0.55));
+    grad.addColorStop(0.28, mix(coinBase, coinLight, 0.12));
+    grad.addColorStop(0.72, 'rgb(' + coinBase.join(',') + ')');
+    grad.addColorStop(1, mix(coinBase, coinDark, 0.35));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, 6.283);
+    ctx.fill();
+    /* 内圈 */
+    ctx.strokeStyle = 'rgba(255,255,255,.4)';
+    ctx.lineWidth = Math.max(1, r * 0.07);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.8, 0, 6.283);
+    ctx.stroke();
+    /* 高光弧 */
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.lineWidth = Math.max(1, r * 0.14);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.62, -2.3, -1.15);
+    ctx.stroke();
+    /* $ 符号（侧面时省略） */
+    if (Math.abs(sx) > 0.42) {
+      ctx.fillStyle = mix(coinBase, coinDark, 0.32);
+      ctx.font = '900 ' + (r * 1.02).toFixed(0) + 'px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('$', 0, r * 0.05);
+    }
+    ctx.restore();
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+    var t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    var i;
+    for (i = coins.length - 1; i >= 0; i--) {
+      var c = coins[i];
+      c.y += c.speed * dt;
+      c.x += Math.sin(t * c.swayFreq * 2 + c.phase) * c.swayAmp * 0.02 * dt;
+      c.rot += c.rotSpeed * dt;
+      if (c.y > H + c.r * 2) {
+        coins[i] = makeCoin(c.far ? 0 : 1);
+        continue;
+      }
+      drawCoin(c, t);
+      /* 金币拖出星光 */
+      c.sparkTimer -= 0.016 * dt;
+      if (c.sparkTimer <= 0) {
+        c.sparkTimer = rand(0.5, 3.2);
+        if (sparkles.length < 260) {
+          sparkles.push({
+            x: c.x + rand(-c.r, c.r),
+            y: c.y + rand(-c.r * 0.6, c.r * 0.6),
+            size: rand(2, 5.5),
+            life: 1,
+            decay: rand(0.02, 0.05),
+            drift: rand(-0.3, 0.3)
+          });
+        }
+      }
+    }
+    for (i = sparkles.length - 1; i >= 0; i--) {
+      var s = sparkles[i];
+      s.x += s.drift * dt;
+      s.y -= 0.25 * dt;
+      s.life -= s.decay * dt;
+      if (s.life <= 0) { sparkles.splice(i, 1); continue; }
+      drawSparkle(s);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

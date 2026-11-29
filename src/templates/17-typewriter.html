@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>打字机宣言</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "打字机宣言",
+  "category": "文字",
+  "description": "黑底打字机逐字打出多行宣言，闪烁光标，打完停顿后清空循环往复",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%2307050d'/%3E%3Crect x='14' y='14' width='92' height='40' rx='4' fill='none' stroke='%237c5cff' stroke-width='1' opacity='.4'/%3E%3Ctext x='60' y='30' font-size='8' fill='%23e8eaf2' text-anchor='middle' font-family='monospace'>你好，世界。</text><rect x='46' y='36' width='2.4' height='8' fill='%237c5cff'/%3E%3Ctext x='60' y='48' font-size='6' fill='%23e8eaf2' text-anchor='middle' font-family='monospace' opacity='.45'>欢迎来到特效工作室</text></svg>",
+  "params": [
+    { "key": "lines", "type": "text", "label": "宣言内容", "default": "你好，世界。\\n欢迎来到特效工作室。" },
+    { "key": "textColor", "type": "color", "label": "文字颜色", "default": "#e8eaf2" },
+    { "key": "typingSpeed", "type": "range", "label": "打字速度", "min": 30, "max": 200, "default": 90, "unit": "ms" },
+    { "key": "caretColor", "type": "color", "label": "光标颜色", "default": "#7c5cff" }
+  ]
+}
+</script>
+<style>
+:root {
+  --lines: "你好，世界。\\n欢迎来到特效工作室。";
+  --text-color: #e8eaf2;
+  --typing-speed: 90ms;
+  --caret-color: #7c5cff;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  background:radial-gradient(1000px 620px at 50% 42%,#0a0812 0%,#07050d 55%,#040308 100%);
+  overflow:hidden;
+}
+.stage{position:relative;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.crt{
+  position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px);
+}
+.vignette{
+  position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:radial-gradient(ellipse at center,transparent 55%,rgba(2,1,5,.6) 100%);
+}
+.terminal{
+  position:relative;z-index:1;width:min(760px,90vw);
+  padding:34px 38px;border-radius:14px;
+  background:linear-gradient(170deg,rgba(255,255,255,.05),rgba(255,255,255,.015));
+  border:1px solid rgba(124,92,255,.35);
+  box-shadow:0 0 0 1px rgba(0,0,0,.4),0 30px 80px rgba(0,0,0,.55),0 0 70px rgba(124,92,255,.14);
+}
+.dots{display:flex;gap:7px;margin-bottom:20px}
+.dots i{width:9px;height:9px;border-radius:50%;background:#3a3350}
+.dots i:nth-child(1){background:#ff5f56}
+.dots i:nth-child(2){background:#ffbd2e}
+.dots i:nth-child(3){background:#27c93f}
+.type-body{
+  min-height:150px;font-size:clamp(17px,3.4vw,24px);line-height:1.9;
+  white-space:pre-wrap;word-break:break-all;
+  color:var(--text-color);
+  text-shadow:0 0 14px rgba(124,92,255,.35);
+}
+.line{position:relative}
+.caret{
+  display:inline-block;width:.55em;height:1.05em;vertical-align:-0.14em;
+  margin-left:2px;background:var(--caret-color);
+  box-shadow:0 0 10px var(--caret-color);
+  animation:blink 0.9s steps(1) infinite;
+}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+.status{
+  position:relative;z-index:1;margin-top:26px;color:rgba(232,234,242,.4);
+  font-size:12px;letter-spacing:3px;display:flex;align-items:center;gap:8px;
+}
+.status .rec{
+  width:8px;height:8px;border-radius:50%;background:var(--caret-color);
+  box-shadow:0 0 8px var(--caret-color);animation:blink 1.4s steps(1) infinite;
+}
+@media (prefers-reduced-motion:reduce){.caret,.status .rec{animation:none}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="crt" aria-hidden="true"></div>
+  <div class="terminal">
+    <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="type-body" aria-live="polite"></div>
+  </div>
+  <p class="status"><span class="rec"></span>正在输入 · TYPING<span class="dots3">...</span></p>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var cs = getComputedStyle(root);
+
+  var span = document.querySelector('[data-text="lines"]');
+  var text = span ? span.textContent : '';
+  text = text.replace(/\\n/g, '\n');
+  if (!text) text = '你好，世界。\n欢迎来到特效工作室。';
+
+  var speed = parseInt(cs.getPropertyValue('--typing-speed'), 10);
+  if (!speed || isNaN(speed)) speed = 90;
+  speed = Math.max(30, Math.min(200, speed));
+
+  var body = document.querySelector('.type-body');
+
+  var lines = text.split('\n');
+  var li = 0, ci = 0;
+
+  function buildLines() {
+    body.innerHTML = '';
+    for (var i = 0; i < lines.length; i++) {
+      var div = document.createElement('div');
+      div.className = 'line';
+      var t = document.createElement('span');
+      t.className = 'txt';
+      div.appendChild(t);
+      body.appendChild(div);
+    }
+  }
+
+  function render() {
+    var div = body.children[li];
+    if (!div) return;
+    div.querySelector('.txt').textContent = lines[li].slice(0, ci);
+    var caret = div.querySelector('.caret');
+    if (!caret) {
+      caret = document.createElement('span');
+      caret.className = 'caret';
+      div.appendChild(caret);
+    }
+  }
+
+  function tick() {
+    if (li >= lines.length) {
+      // 打完停顿后清空重来
+      setTimeout(function () {
+        li = 0; ci = 0;
+        buildLines();
+        render();
+        setTimeout(tick, speed);
+      }, 2800);
+      return;
+    }
+    var line = lines[li];
+    if (ci < line.length) {
+      ci++;
+      render();
+      setTimeout(tick, speed);
+    } else {
+      li++;
+      ci = 0;
+      render();
+      setTimeout(tick, speed * 2.2);
+    }
+  }
+
+  buildLines();
+  render();
+  setTimeout(tick, 500);
+})();
+</script>
+</body>
+</html>

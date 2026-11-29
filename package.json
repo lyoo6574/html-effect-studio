@@ -1,0 +1,11 @@
+{
+  "name": "html-effect-studio",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "HTML特效可视化定制平台 MVP — 模板库 + 可视化参数调整 + 本地导出",
+  "scripts": {
+    "serve": "python3 -m http.server 4173",
+    "test": "node tests/smoke.mjs"
+  }
+}

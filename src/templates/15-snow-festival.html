@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新春雪夜</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "新春雪夜",
+  "category": "节日",
+  "description": "深红夜空雪片纷飞，顶部红灯笼轻摇，金色大字祝福语发光，新春氛围拉满",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#4a0f16'/><stop offset='1' stop-color='#1d0508'/></linearGradient></defs><rect width='120' height='68' fill='url(%23g)'/><circle cx='24' cy='14' r='5' fill='#e63946'/><circle cx='24' cy='14' r='7' fill='none' stroke='%23ffd166' stroke-width='.6' opacity='.7'/><circle cx='96' cy='12' r='4' fill='#e63946'/><rect x='20.5' y='8' width='7' height='2' rx='1' fill='%23ffd166'/><rect x='20.5' y='19' width='7' height='2' rx='1' fill='%23ffd166'/><rect x='92.5' y='7' width='7' height='2' rx='1' fill='%23ffd166'/><text x='60' y='44' font-size='13' font-weight='bold' fill='%23ffd166' text-anchor='middle'>新年快乐</text><circle cx='40' cy='52' r='1.4' fill='%23fff' opacity='.9'/><circle cx='78' cy='56' r='1.2' fill='%23fff' opacity='.8'/><circle cx='60' cy='30' r='1.1' fill='%23fff' opacity='.7'/></svg>",
+  "params": [
+    { "key": "greeting", "type": "text", "label": "祝福语", "default": "新年快乐" },
+    { "key": "lanternCount", "type": "range", "label": "灯笼数量", "min": 2, "max": 8, "default": 4, "unit": "个" },
+    { "key": "snowCount", "type": "range", "label": "雪花数量", "min": 20, "max": 100, "default": 50, "unit": "片" },
+    { "key": "backgroundImage", "type": "upload", "label": "背景图片", "accept": "image/*", "maxSize": 5242880 }
+  ]
+}
+</script>
+<style>
+:root {
+  --greeting: "新年快乐";
+  --lantern-count: 4;
+  --snow-count: 50;
+  --background-image: none;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:#1d0508;overflow:hidden;
+}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.scene{position:fixed;inset:0;overflow:hidden}
+.snow{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.flake{
+  position:absolute;top:-6vh;border-radius:50%;
+  background:radial-gradient(circle at 32% 30%,#fff,rgba(255,255,255,.72));
+  opacity:0;animation:fall linear infinite;
+}
+@keyframes fall{
+  0%{transform:translate3d(0,-6vh,0);opacity:0}
+  10%{opacity:.95}
+  85%{opacity:.85}
+  100%{transform:translate3d(var(--drift,0),106vh,0);opacity:0}
+}
+.lantern-row{position:absolute;top:0;left:0;right:0;height:26vh;pointer-events:none}
+.lantern{
+  position:absolute;top:0;transform-origin:50% 0;
+  animation:sway 4.2s ease-in-out infinite;
+}
+.inner{transform-origin:50% 0}
+.string{width:2px;height:7vh;background:linear-gradient(#ffd166,rgba(255,209,102,.35));margin:0 auto}
+.body{
+  width:52px;height:60px;margin:0 auto;border-radius:50%/46% 46% 54% 54%;
+  background:
+    radial-gradient(circle at 50% 42%,rgba(255,190,150,.55) 0%,rgba(255,90,90,0) 42%),
+    repeating-linear-gradient(90deg,rgba(120,10,20,.55) 0 3px,rgba(214,32,52,.9) 3px 7px),
+    radial-gradient(circle at 50% 45%,#e63946 0%,#b3121f 70%,#7a0a14 100%);
+  box-shadow:0 0 26px rgba(255,80,70,.45),inset 0 0 18px rgba(255,170,120,.28);
+  position:relative;
+  animation:lanternGlow 3.6s ease-in-out infinite;
+}
+.body::before,.body::after{
+  content:"";position:absolute;left:50%;transform:translateX(-50%);
+  width:34px;height:6px;border-radius:3px;
+  background:linear-gradient(#ffe9a8,#d9a53a);
+}
+.body::before{top:-4px}
+.body::after{bottom:-4px}
+.tassel{width:3px;height:12px;margin:2px auto 0;background:#ffd166;border-radius:2px;position:relative}
+.tassel::after{
+  content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);
+  width:9px;height:13px;border-radius:45% 45% 50% 50%;
+  background:linear-gradient(#ff5d5d,#c81d25);
+}
+@keyframes sway{
+  0%,100%{transform:rotate(2.4deg)}
+  50%{transform:rotate(-2.4deg)}
+}
+@keyframes lanternGlow{
+  0%,100%{box-shadow:0 0 26px rgba(255,80,70,.45),inset 0 0 18px rgba(255,170,120,.28)}
+  50%{box-shadow:0 0 40px rgba(255,90,70,.65),inset 0 0 22px rgba(255,180,130,.38)}
+}
+.greeting{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  z-index:3;text-align:center;white-space:nowrap;
+  font-size:clamp(34px,8vw,64px);font-weight:900;letter-spacing:6px;
+  color:#ffd166;
+  text-shadow:0 0 14px rgba(255,209,102,.85),0 0 34px rgba(255,150,40,.55),0 0 66px rgba(255,110,30,.4),0 3px 12px rgba(40,4,4,.8);
+  animation:glowPulse 3.2s ease-in-out infinite;
+}
+@keyframes glowPulse{
+  0%,100%{text-shadow:0 0 14px rgba(255,209,102,.85),0 0 34px rgba(255,150,40,.55),0 0 66px rgba(255,110,30,.4),0 3px 12px rgba(40,4,4,.8)}
+  50%{text-shadow:0 0 20px rgba(255,224,140,1),0 0 48px rgba(255,160,50,.75),0 0 90px rgba(255,120,40,.55),0 3px 12px rgba(40,4,4,.8)}
+}
+.sub{
+  position:absolute;left:50%;top:calc(50% + 4.2em);transform:translateX(-50%);
+  z-index:3;color:rgba(255,236,200,.85);font-size:clamp(12px,2.4vw,16px);
+  letter-spacing:8px;text-indent:8px;white-space:nowrap;
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="scene">
+  <img class="bg" data-image="backgroundImage" alt="深红夜空" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23450d15'/%3E%3Cstop offset='0.55' stop-color='%23300a0f'/%3E%3Cstop offset='1' stop-color='%23180306'/%3E%3C/linearGradient%3E%3CradialGradient id='glow' cx='0.5' cy='0.42' r='0.55'%3E%3Cstop offset='0' stop-color='%23ff9a3c' stop-opacity='0.18'/%3E%3Cstop offset='1' stop-color='%23ff9a3c' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1200' height='800' fill='url(%23sky)'/%3E%3Crect width='1200' height='800' fill='url(%23glow)'/%3E%3Ccircle cx='150' cy='120' r='60' fill='%23ff9a3c' opacity='0.06'/%3E%3Ccircle cx='1050' cy='90' r='80' fill='%23ffd166' opacity='0.05'/%3E%3Ccircle cx='600' cy='60' r='50' fill='%23ffd166' opacity='0.04'/%3E%3Ccircle cx='900' cy='520' r='90' fill='%23ff6b3c' opacity='0.05'/%3E%3C/svg%3E">
+  <div class="snow" aria-hidden="true"></div>
+  <div class="lantern-row" aria-hidden="true"></div>
+  <h1 class="greeting"><span data-text="greeting">新年快乐</span></h1>
+  <p class="sub">爆竹声中一岁除 · 灯火可亲</p>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var cs = getComputedStyle(root);
+
+  // 雪花
+  var snowCount = parseInt(cs.getPropertyValue('--snow-count'), 10);
+  if (!snowCount || isNaN(snowCount)) snowCount = 50;
+  var snowLayer = document.querySelector('.snow');
+  var frag = document.createDocumentFragment();
+  for (var i = 0; i < snowCount; i++) {
+    var f = document.createElement('span');
+    f.className = 'flake';
+    var size = 3 + Math.random() * 7;
+    f.style.width = size.toFixed(1) + 'px';
+    f.style.height = size.toFixed(1) + 'px';
+    f.style.left = (Math.random() * 100).toFixed(2) + 'vw';
+    f.style.animationDuration = (6 + Math.random() * 9).toFixed(2) + 's';
+    f.style.animationDelay = (-Math.random() * 14).toFixed(2) + 's';
+    f.style.setProperty('--drift', (Math.random() * 6 - 3).toFixed(2) + 'vw');
+    frag.appendChild(f);
+  }
+  snowLayer.appendChild(frag);
+
+  // 灯笼
+  var lanternCount = parseInt(cs.getPropertyValue('--lantern-count'), 10);
+  if (!lanternCount || isNaN(lanternCount)) lanternCount = 4;
+  var row = document.querySelector('.lantern-row');
+  var lf = document.createDocumentFragment();
+  for (var j = 0; j < lanternCount; j++) {
+    var wrap = document.createElement('div');
+    wrap.className = 'lantern';
+    var scale = 0.8 + Math.random() * 0.45;
+    wrap.style.left = ((j + 0.5) / lanternCount * 100 + (Math.random() * 4 - 2)).toFixed(2) + '%';
+    wrap.style.animationDelay = (-Math.random() * 2.4).toFixed(2) + 's';
+    wrap.style.animationDuration = (3.8 + Math.random() * 1.6).toFixed(2) + 's';
+    var inner = document.createElement('div');
+    inner.className = 'inner';
+    inner.style.transform = 'scale(' + scale.toFixed(2) + ')';
+    var body = document.createElement('div');
+    body.className = 'body';
+    body.style.animationDelay = (-Math.random() * 2).toFixed(2) + 's';
+    var string = document.createElement('div');
+    string.className = 'string';
+    var tassel = document.createElement('div');
+    tassel.className = 'tassel';
+    inner.appendChild(string);
+    inner.appendChild(body);
+    inner.appendChild(tassel);
+    wrap.appendChild(inner);
+    lf.appendChild(wrap);
+  }
+  row.appendChild(lf);
+})();
+</script>
+</body>
+</html>

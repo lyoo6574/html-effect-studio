@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>霓虹灯牌</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "霓虹灯牌",
+  "category": "氛围",
+  "description": "深色砖墙上的霓虹灯管字，双层发光随机闪烁，弯曲支架固定灯牌",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='#2b1a12'/><rect x='0' y='14' width='120' height='2' fill='rgba(0,0,0,.35)'/><rect x='0' y='40' width='120' height='2' fill='rgba(0,0,0,.35)'/><rect x='30' y='14' width='2' height='28' fill='rgba(0,0,0,.35)'/><rect x='64' y='40' width='2' height='28' fill='rgba(0,0,0,.35)'/><g fill='none' stroke='#ff006e' stroke-width='2.4' stroke-linecap='round' opacity='.95'><path d='M30 30 L44 30'/><path d='M52 30 L76 30'/><path d='M84 30 L98 30'/></g><g fill='#ff006e' opacity='.35'><circle cx='37' cy='30' r='7'/><circle cx='64' cy='30' r='7'/><circle cx='91' cy='30' r='7'/></g></svg>",
+  "params": [
+    { "key": "signText", "type": "text", "label": "灯牌文字", "default": "OPEN" },
+    { "key": "neonColor", "type": "color", "label": "灯管颜色", "default": "#ff006e" },
+    { "key": "glowIntensity", "type": "range", "label": "发光强度", "min": 4, "max": 30, "default": 14, "unit": "px" },
+    { "key": "flicker", "type": "range", "label": "闪烁等级", "min": 0, "max": 10, "default": 3 }
+  ]
+}
+</script>
+<style>
+:root{
+  --sign-text:"OPEN";
+  --neon-color:#ff006e;
+  --glow-intensity:14px;
+  --flicker:3;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  overflow:hidden;position:relative;
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background-color:#4a3325;
+  /* 纯 CSS 砖纹：水平灰缝 + 错缝竖缝 */
+  background-image:
+    repeating-linear-gradient(0deg, rgba(24,12,6,.5) 0 2px, transparent 2px 46px),
+    repeating-linear-gradient(90deg, rgba(24,12,6,.5) 0 2px, transparent 2px 100px),
+    repeating-linear-gradient(90deg, rgba(24,12,6,.28) 0 2px, transparent 2px 100px),
+    linear-gradient(180deg, rgba(255,220,180,.06), rgba(0,0,0,.22));
+  background-size:auto,auto,auto,100% 100%;
+}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;
+  background:radial-gradient(ellipse 90% 70% at 50% 45%, transparent 40%, rgba(10,4,2,.55) 100%)}
+/* 悬挂 + 灯牌 */
+.sign-wrap{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;animation:swing 7s ease-in-out infinite}
+@keyframes swing{0%,100%{transform:rotate(-.5deg)}50%{transform:rotate(.5deg)}}
+.wire{width:2px;height:54px;background:linear-gradient(180deg,#1c120a,#3a2a1c);
+  box-shadow:0 0 2px rgba(0,0,0,.6)}
+.board{
+  position:relative;padding:44px 58px 40px;border-radius:18px;
+  background:linear-gradient(160deg,#20120c,#120906 60%,#1a0e08);
+  box-shadow:0 26px 60px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.07),inset 0 -14px 40px rgba(0,0,0,.5);
+  border:1px solid rgba(255,255,255,.08)}
+/* 灯牌光晕 */
+.halo{position:absolute;inset:-26%;pointer-events:none;border-radius:50%;
+  background:radial-gradient(ellipse 60% 55% at 50% 50%, var(--neon-color), transparent 68%);
+  opacity:.16;filter:blur(18px);animation:haloPulse 3.8s ease-in-out infinite}
+@keyframes haloPulse{0%,100%{opacity:.12;transform:scale(.97)}50%{opacity:.24;transform:scale(1.04)}}
+.sign-text{
+  position:relative;font-family:"Arial Black","Impact","Helvetica Neue",sans-serif;
+  font-size:clamp(56px,13vw,116px);font-weight:900;letter-spacing:.06em;line-height:1;
+  color:var(--neon-color);white-space:nowrap;
+  text-shadow:
+    0 0 calc(var(--glow-intensity) * .4) var(--neon-color),
+    0 0 calc(var(--glow-intensity) * .8) var(--neon-color),
+    0 0 calc(var(--glow-intensity) * 1.6) var(--neon-color),
+    0 0 calc(var(--glow-intensity) * 3.2) var(--neon-color),
+    0 0 calc(var(--glow-intensity) * 6) var(--neon-color);
+  transition:opacity .05s linear, filter .05s linear}
+.sign-wrap.flick .sign-text{opacity:.16;filter:brightness(.35) saturate(.6)}
+.sign-wrap.out .sign-text{opacity:0}
+/* 弯曲支架（左右各一） */
+.bracket{position:absolute;top:50%;width:64px;height:120px;pointer-events:none}
+.bracket.bl{left:-58px;transform:translateY(-50%)}
+.bracket.br{right:-58px;transform:translateY(-50%) scale(-1,1)}
+/* 顶部铭牌 */
+.nameplate{position:absolute;top:12px;left:50%;transform:translateX(-50%);
+  font-size:11px;letter-spacing:5px;color:rgba(255,255,255,.35)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="sign-wrap">
+  <div class="wire"></div>
+  <div class="board">
+    <div class="halo"></div>
+    <div class="nameplate">NEON · 24H</div>
+    <svg class="bracket bl" viewBox="0 0 64 120" aria-hidden="true">
+      <defs><linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#8f9aa6"/><stop offset=".5" stop-color="#e8edf2"/><stop offset="1" stop-color="#7c8794"/>
+      </linearGradient></defs>
+      <path d="M14 8 C40 12 52 34 50 62" fill="none" stroke="url(#metal)" stroke-width="9" stroke-linecap="round"/>
+      <path d="M14 8 C40 12 52 34 50 62" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5" stroke-linecap="round" transform="translate(2,2)"/>
+      <circle cx="16" cy="10" r="6" fill="#9aa5b1"/><circle cx="16" cy="10" r="2.4" fill="#f2f6fa"/>
+      <circle cx="49" cy="63" r="6" fill="#9aa5b1"/><circle cx="49" cy="63" r="2.4" fill="#f2f6fa"/>
+    </svg>
+    <svg class="bracket br" viewBox="0 0 64 120" aria-hidden="true">
+      <path d="M14 8 C40 12 52 34 50 62" fill="none" stroke="url(#metal)" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="16" cy="10" r="6" fill="#9aa5b1"/><circle cx="16" cy="10" r="2.4" fill="#f2f6fa"/>
+      <circle cx="49" cy="63" r="6" fill="#9aa5b1"/><circle cx="49" cy="63" r="2.4" fill="#f2f6fa"/>
+    </svg>
+    <div class="sign-text"><span data-text="signText">OPEN</span></div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var text = document.querySelector('.sign-text');
+  var wrap = document.querySelector('.sign-wrap');
+  if (!text || !wrap) return;
+
+  /* JS 读取 --glow-intensity，叠加更强发光层 */
+  var lastGlow = '';
+  function applyGlow() {
+    var g = parseInt(cssVar('--glow-intensity'), 10);
+    if (!isFinite(g) || g < 1) g = 14;
+    var color = cssVar('--neon-color') || '#ff006e';
+    var sig = g + '|' + color;
+    if (sig === lastGlow) return;
+    lastGlow = sig;
+    text.style.textShadow =
+      '0 0 ' + Math.round(g * .45) + 'px ' + color + ',' +
+      '0 0 ' + Math.round(g * .9) + 'px ' + color + ',' +
+      '0 0 ' + Math.round(g * 1.7) + 'px ' + color + ',' +
+      '0 0 ' + Math.round(g * 3.4) + 'px ' + color + ',' +
+      '0 0 ' + Math.round(g * 6.5) + 'px ' + color + ',' +
+      '0 0 ' + Math.round(g * 11) + 'px ' + color + ',' +
+      '0 0 ' + Math.round(g * 18) + 'px rgba(255,255,255,.22)';
+  }
+  applyGlow();
+  /* 注：平台通过 iframe srcdoc 整体重载实现参数更新，无需局部热更新 */
+
+  /* 闪烁等级：0=不闪；等级越高随机熄灭越频繁 */
+  function level() {
+    var f = parseInt(cssVar('--flicker'), 10);
+    return isFinite(f) ? f : 3;
+  }
+  function schedule() {
+    var lv = level();
+    if (lv <= 0) return;
+    var base = 3000 - lv * 235;                 /* 等级 10 → 约 650ms */
+    var delay = Math.max(220, base * (0.55 + Math.random() * 0.95));
+    setTimeout(flick, delay);
+  }
+  function flick() {
+    var lv = level();
+    if (lv <= 0) return;
+    var blackout = lv >= 7 && Math.random() < 0.32;
+    wrap.classList.add(blackout ? 'out' : 'flick');
+    var d = blackout ? 90 + Math.random() * 240 : 40 + Math.random() * 130;
+    setTimeout(function () {
+      wrap.classList.remove('out', 'flick');
+      if (lv >= 6 && Math.random() < 0.45) {      /* 高频时偶发二次闪 */
+        wrap.classList.add('flick');
+        setTimeout(function () {
+          wrap.classList.remove('flick');
+          schedule();
+        }, 50 + Math.random() * 140);
+      } else {
+        schedule();
+      }
+    }, d);
+  }
+  schedule();
+  /* 注：平台通过 iframe srcdoc 整体重载实现参数更新，无需局部热更新 */
+})();
+</script>
+</body>
+</html>

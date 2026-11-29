@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML特效工作室 · 可视化定制平台</title>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-icon">✦</span>
+      <span class="brand-name">HTML特效工作室</span>
+      <span class="brand-sub">模板 · 可视化调整 · 一键导出</span>
+    </div>
+    <div class="header-actions">
+      <button id="btn-export-html" class="btn btn-primary" disabled>导出 HTML</button>
+      <button id="btn-export-zip" class="btn" disabled>导出 ZIP</button>
+      <button id="btn-reset" class="btn btn-ghost" disabled>重置参数</button>
+    </div>
+  </header>
+
+  <div id="ad-slot" class="ad-slot"></div>
+
+  <main class="app-main">
+    <aside class="panel panel-left">
+      <div class="search-box">
+        <input id="search-input" type="search" placeholder="搜索模板…" />
+      </div>
+      <div id="category-bar" class="category-bar"></div>
+      <div id="template-list" class="template-list"></div>
+    </aside>
+
+    <section class="panel panel-center">
+      <div class="preview-toolbar">
+        <span id="preview-title" class="preview-title">选择一个模板开始</span>
+      </div>
+      <div class="preview-wrap">
+        <iframe id="preview-iframe" title="特效预览" sandbox="allow-scripts allow-same-origin allow-pointer-lock"></iframe>
+        <div id="preview-empty" class="preview-empty">从左侧选择模板</div>
+      </div>
+    </section>
+
+    <aside class="panel panel-right">
+      <h2 class="panel-title">参数调整</h2>
+      <div id="param-panel" class="param-panel">
+        <p class="hint">选择模板后可在此调整参数</p>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

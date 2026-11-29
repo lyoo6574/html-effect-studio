@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>照片拼贴</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "照片拼贴",
+  "category": "贺卡",
+  "description": "三张错落相框拼成回忆墙，胶带与图钉装饰，整体轻微旋转浮动，手帐贺卡质感",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='#e9dcc3'/><rect x='14' y='12' width='34' height='40' rx='3' fill='#ffffff' transform='rotate(-6 31 32)'/><rect x='62' y='10' width='34' height='40' rx='3' fill='#ffffff' transform='rotate(5 79 30)'/><rect x='36' y='30' width='34' height='40' rx='3' fill='#ffffff' transform='rotate(-2 53 50)'/><rect x='20' y='5' width='26' height='8' rx='2' fill='#ffb703' opacity='.75' transform='rotate(-14 33 9)'/><rect x='68' y='46' width='26' height='8' rx='2' fill='#4ecdc4' opacity='.75' transform='rotate(10 81 50)'/></svg>",
+  "params": [
+    { "key": "title", "type": "text", "label": "标题", "default": "我们的回忆" },
+    { "key": "photo1", "type": "upload", "label": "照片 1", "accept": "image/*", "maxSize": 5242880 },
+    { "key": "photo2", "type": "upload", "label": "照片 2", "accept": "image/*", "maxSize": 5242880 },
+    { "key": "photo3", "type": "upload", "label": "照片 3", "accept": "image/*", "maxSize": 5242880 },
+    { "key": "frameColor", "type": "color", "label": "相框色", "default": "#ffffff" }
+  ]
+}
+</script>
+<style>
+:root{
+  --title:"我们的回忆";
+  --frame-color:#ffffff;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  background:
+    radial-gradient(circle at 12% 16%, rgba(255,183,3,.12), transparent 42%),
+    radial-gradient(circle at 88% 84%, rgba(78,205,196,.12), transparent 42%),
+    radial-gradient(circle at 86% 10%, rgba(255,107,107,.09), transparent 40%),
+    #e9dcc3;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;position:relative;
+}
+/* 纸纹颗粒 */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(rgba(120,90,50,.14) 1px, transparent 1.5px);
+  background-size:24px 24px;opacity:.55}
+/* 背景和纸胶带 */
+.washi{position:fixed;border-radius:4px;opacity:.5;pointer-events:none;z-index:0;
+  box-shadow:0 2px 6px rgba(90,60,20,.18)}
+.washi.w1{left:5%;top:8%;width:130px;height:28px;background:linear-gradient(90deg,#ffd9a0,#ffb703);transform:rotate(-9deg)}
+.washi.w2{right:6%;top:16%;width:110px;height:26px;background:linear-gradient(90deg,#a8e6e0,#4ecdc4);transform:rotate(7deg);opacity:.42}
+.washi.w3{left:9%;bottom:10%;width:120px;height:26px;background:linear-gradient(90deg,#ffc9c9,#ff6b6b);transform:rotate(5deg);opacity:.4}
+.washi.w4{right:8%;bottom:7%;width:100px;height:24px;background:linear-gradient(90deg,#ffe9a8,#ffd166);transform:rotate(-6deg);opacity:.45}
+/* 拼贴主体：整体轻微旋转浮动 */
+.collage{position:relative;z-index:1;width:min(680px,92vw);padding:26px 0 34px;
+  animation:sway 6.4s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-.8deg) translateY(0)}50%{transform:rotate(.8deg) translateY(-9px)}}
+.tilt{transform:perspective(900px) rotateY(var(--tilt-y,0deg)) rotateX(var(--tilt-x,0deg));
+  transition:transform .18s ease-out}
+h1.title{
+  text-align:center;font-family:"Noto Serif SC","Songti SC","STSong",serif;
+  font-size:clamp(26px,5.4vw,40px);font-weight:800;color:#4a3728;letter-spacing:6px;
+  text-shadow:0 2px 0 rgba(255,255,255,.6)}
+h1.title::before,h1.title::after{
+  content:"◆";font-size:12px;color:#c9a227;vertical-align:middle;margin:0 14px;
+  text-shadow:none}
+.sub{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px}
+.sub i{height:1px;width:64px;background:linear-gradient(90deg,transparent,#b99b6a)}
+.sub b{font-size:12px;letter-spacing:5px;color:#8a6f4d;font-weight:600}
+.polaroids{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;margin-top:30px}
+.polaroid{
+  position:relative;background:var(--frame-color);padding:10px 10px 16px;border-radius:6px;
+  box-shadow:0 16px 30px rgba(90,60,20,.26),0 3px 8px rgba(90,60,20,.16);
+  transition:box-shadow .3s}
+.polaroid img{display:block;width:min(150px,30vw);height:min(150px,30vw);object-fit:cover;
+  border-radius:3px;background:#d8c8a8;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+/* 顶部胶带 */
+.polaroid::before,.polaroid::after{
+  content:"";position:absolute;width:64px;height:22px;top:-10px;
+  background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.28));
+  box-shadow:0 1px 3px rgba(0,0,0,.14);
+  border-left:1px dashed rgba(0,0,0,.08);border-right:1px dashed rgba(0,0,0,.08)}
+.polaroid::before{left:14px;transform:rotate(-7deg)}
+.polaroid::after{right:14px;transform:rotate(6deg)}
+/* 三张照片错落 */
+.p1{animation:bob1 5.2s ease-in-out infinite}
+@keyframes bob1{0%,100%{transform:rotate(-5deg) translateY(-14px)}50%{transform:rotate(-5deg) translateY(-22px)}}
+.p2{animation:bob2 6.1s ease-in-out infinite}
+@keyframes bob2{0%,100%{transform:rotate(1.6deg) translateY(0)}50%{transform:rotate(1.6deg) translateY(-10px)}}
+.p3{animation:bob3 5.6s ease-in-out infinite}
+@keyframes bob3{0%,100%{transform:rotate(5deg) translateY(12px)}50%{transform:rotate(5deg) translateY(4px)}}
+/* 中央照片的图钉 */
+.pin{position:absolute;top:-9px;left:50%;transform:translateX(-50%);width:16px;height:16px;
+  border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff,#e05a5a 55%,#a83232);
+  box-shadow:0 3px 5px rgba(0,0,0,.3);z-index:2}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="washi w1"></div><div class="washi w2"></div>
+<div class="washi w3"></div><div class="washi w4"></div>
+<main class="collage">
+  <div class="tilt">
+    <h1 class="title"><span data-text="title">我们的回忆</span></h1>
+    <div class="sub"><i></i><b>MEMORIES</b><i></i></div>
+    <div class="polaroids">
+      <figure class="polaroid p1"><img data-image="photo1" alt="照片 1"
+        src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='200'%3E%3Cdefs%3E%3ClinearGradient%20id='a'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23ffd9a0'/%3E%3Cstop%20offset='1'%20stop-color='%23ff9a76'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='200'%20height='200'%20fill='url(%23a)'/%3E%3Ccircle%20cx='150'%20cy='52'%20r='30'%20fill='%23fff3d6'/%3E%3Cpath%20d='M0%20150%20Q60%20110%20120%20142%20T200%20130%20L200%20200%20L0%20200%20Z'%20fill='%23e2705a'/%3E%3C/svg%3E"></figure>
+      <figure class="polaroid p2"><span class="pin"></span><img data-image="photo2" alt="照片 2"
+        src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='200'%3E%3Cdefs%3E%3ClinearGradient%20id='b'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23a8e6e0'/%3E%3Cstop%20offset='1'%20stop-color='%2354a8a0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='200'%20height='200'%20fill='url(%23b)'/%3E%3Ccircle%20cx='60'%20cy='150'%20r='26'%20fill='%23fff'/%3E%3Cpath%20d='M0%2060%20Q70%2010%20140%2046%20T200%2038%20L200%200%20L0%200%20Z'%20fill='%23fff'/%3E%3C/svg%3E"></figure>
+      <figure class="polaroid p3"><img data-image="photo3" alt="照片 3"
+        src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='200'%3E%3Cdefs%3E%3ClinearGradient%20id='c'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23c3b1ea'/%3E%3Cstop%20offset='1'%20stop-color='%237c5cd6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='200'%20height='200'%20fill='url(%23c)'/%3E%3Ccircle%20cx='100'%20cy='70'%20r='34'%20fill='%23fff'/%3E%3Cpath%20d='M0%20140%20Q50%20100%20100%20128%20T200%20118%20L200%20200%20L0%20200%20Z'%20fill='%23f0e6ff'/%3E%3C/svg%3E"></figure>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var collage = document.querySelector('.tilt');
+  if (!collage) return;
+  /* 指针视差：仅精细指针设备启用，整体更立体 */
+  if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+    window.addEventListener('pointermove', function (e) {
+      var x = (e.clientX / window.innerWidth - 0.5) * 2;
+      var y = (e.clientY / window.innerHeight - 0.5) * 2;
+      collage.style.setProperty('--tilt-y', (x * 2.4).toFixed(2) + 'deg');
+      collage.style.setProperty('--tilt-x', (-y * 2).toFixed(2) + 'deg');
+    }, { passive: true });
+  }
+})();
+</script>
+</body>
+</html>

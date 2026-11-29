@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新年发光字</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "新年发光字",
+  "category": "贺卡",
+  "description": "黑底中央的发光大字，多层霓虹光晕随呼吸节奏明暗律动，光色与强度可调。",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='#0a0714'/><circle cx='60' cy='34' r='26' fill='#ff006e' opacity='.18'/><circle cx='60' cy='34' r='16' fill='#ff006e' opacity='.3'/><rect x='34' y='28' width='52' height='12' rx='6' fill='#ffd166'/><circle cx='18' cy='14' r='1.6' fill='#fff' opacity='.8'/><circle cx='102' cy='52' r='1.6' fill='#fff' opacity='.6'/><circle cx='92' cy='10' r='1.2' fill='#fff' opacity='.7'/></svg>",
+  "params": [
+    {"key": "glowText", "type": "text", "label": "发光文字", "default": "新年快乐"},
+    {"key": "colorPrimary", "type": "color", "label": "文字颜色", "default": "#ffd166"},
+    {"key": "glowColor", "type": "color", "label": "发光颜色", "default": "#ff006e"},
+    {"key": "glowIntensity", "type": "range", "label": "发光强度", "min": 2, "max": 30, "default": 12, "unit": "px"}
+  ]
+}
+</script>
+<style>
+:root{
+  --glow-text:"新年快乐";
+  --color-primary:#ffd166;
+  --glow-color:#ff006e;
+  --glow-intensity:12px;
+  --glow-shadow:0 0 6px #ff006e,0 0 12px #ff006e,0 0 22px #ff006e,0 0 34px #ff006e;
+  --glow-shadow-bright:0 0 9px #ff006e,0 0 19px #ff006e,0 0 35px #ff006e,0 0 54px #ff006e;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(1200px 800px at 50% 42%,#171226 0%,#0a0714 55%,#050308 100%);
+  overflow:hidden;
+}
+.stage{position:relative;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
+.halo{
+  position:absolute;top:50%;left:50%;width:min(76vmin,560px);aspect-ratio:1;border-radius:50%;
+  transform:translate(-50%,-54%);
+  border:1px solid rgba(255,209,102,.35);
+  box-shadow:0 0 60px rgba(255,209,102,.16) inset,0 0 90px rgba(255,209,102,.12);
+  animation:halo 4.5s ease-in-out infinite;
+}
+.halo::before{
+  content:"";position:absolute;inset:14%;border-radius:50%;
+  border:1px dashed rgba(255,209,102,.3);animation:spin 26s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%,100%{transform:translate(-50%,-54%) scale(1)}50%{transform:translate(-50%,-54%) scale(1.05)}}
+#glow-text{
+  position:relative;font-size:clamp(56px,13vw,148px);font-weight:900;letter-spacing:.14em;
+  color:var(--color-primary);text-shadow:var(--glow-shadow);
+  animation:breathe 3.4s ease-in-out infinite;white-space:nowrap;transform-origin:center;
+}
+@keyframes breathe{
+  0%,100%{text-shadow:var(--glow-shadow);transform:scale(1)}
+  50%{text-shadow:var(--glow-shadow-bright);transform:scale(1.045)}
+}
+.sub{position:relative;font-size:clamp(12px,2.4vw,17px);letter-spacing:.5em;text-indent:.5em;color:rgba(255,255,255,.78);font-weight:600}
+.sub b{color:var(--color-primary);font-weight:800}
+.spark{
+  position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;
+  box-shadow:0 0 8px 2px rgba(255,255,255,.8);animation:blink 2.8s ease-in-out infinite;
+}
+@keyframes blink{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+.s1{left:12%;top:22%;animation-delay:0s}
+.s2{left:26%;top:68%;animation-delay:-.9s}
+.s3{left:38%;top:14%;animation-delay:-1.7s}
+.s4{left:63%;top:24%;animation-delay:-2.3s}
+.s5{left:78%;top:60%;animation-delay:-1.2s}
+.s6{left:88%;top:30%;animation-delay:-2.9s}
+.s7{left:8%;top:52%;animation-delay:-1.9s}
+.s8{left:70%;top:78%;animation-delay:-.4s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="halo" aria-hidden="true"></div>
+  <div class="sparks" aria-hidden="true">
+    <span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span><span class="spark s4"></span>
+    <span class="spark s5"></span><span class="spark s6"></span><span class="spark s7"></span><span class="spark s8"></span>
+  </div>
+  <h1 id="glow-text"><span data-text="glowText">新年快乐</span></h1>
+  <p class="sub"><b>HAPPY</b> NEW YEAR · 灯火可亲</p>
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var cs = getComputedStyle(root);
+  var intensity = parseInt(cs.getPropertyValue('--glow-intensity'), 10);
+  if (!intensity || isNaN(intensity)) intensity = 12;
+  var glowColor = (cs.getPropertyValue('--glow-color') || '').trim() || '#ff006e';
+  function shadow (mult) {
+    var i = Math.max(2, intensity * mult);
+    return '0 0 ' + Math.round(i * 0.5) + 'px ' + glowColor + ',' +
+           '0 0 ' + Math.round(i) + 'px ' + glowColor + ',' +
+           '0 0 ' + Math.round(i * 1.8) + 'px ' + glowColor + ',' +
+           '0 0 ' + Math.round(i * 2.8) + 'px ' + glowColor + ',' +
+           '0 0 ' + Math.round(i * 4.2) + 'px ' + glowColor;
+  }
+  root.style.setProperty('--glow-shadow', shadow(1));
+  root.style.setProperty('--glow-shadow-bright', shadow(1.6));
+})();
+</script>
+</body>
+</html>
