@@ -1,12 +1,13 @@
 name = "html-effect-studio"
 compatibility_date = "2025-01-01"
-main = "worker.js"
 
-# 静态资源绑定 —— Worker 通过 env.ASSETS 访问所有静态文件
-# 访客请求 /api/* 走 Worker 逻辑，其余请求自动返回静态文件
+# 纯静态资源模式：Cloudflare 自动托管所有文件，无需 Worker 入口
+# 未来需要 API 时，取消下面 main 和 binding 的注释即可启用 Worker
+# main = "worker.js"
+
 [assets]
 directory = "."
-binding = "ASSETS"
+# binding = "ASSETS"
 
 # 未来扩展：KV 命名空间（用户反馈、访问统计等）
 # [[kv_namespaces]]
