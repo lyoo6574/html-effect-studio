@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>biu biu 表白</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "biu biu 表白",
+  "category": "浪漫",
+  "description": "黑色画布点击任意位置，粉色爱心从底部向上飞散，带重力弧线与渐隐，屏幕中央展示表白文字",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%23050108'/><text x='60' y='30' font-size='9' fill='%23ff6b9d' text-anchor='middle' font-family='PingFang SC' font-weight='700'>biu biu biu~</text><path d='M28 62 C28 57 23 54 20 56 C17 54 12 57 12 62 C12 66 20 67 28 68 Z' fill='%23ff6b9d' opacity='.85'/><path d='M64 60 C64 55 59 52 56 54 C53 52 48 55 48 60 C48 64 56 65 64 66 Z' fill='%23ffc3d8' opacity='.7'/><path d='M98 62 C98 57 93 54 90 56 C87 54 82 57 82 62 C82 66 90 67 98 68 Z' fill='%23ff6b9d' opacity='.6'/><path d='M44 64 C44 60 40 58 38 59 C36 58 32 60 32 64 C32 67 38 68 44 68 Z' fill='%23ffc3d8' opacity='.5'/></svg>",
+  "params": [
+    { "key": "particleCount", "type": "range", "label": "粒子数量", "min": 20, "max": 100, "default": 50, "unit": "个" },
+    { "key": "colorPrimary", "type": "color", "label": "主色", "default": "#ff6b9d" },
+    { "key": "loveText", "type": "text", "label": "表白文字", "default": "喜欢你 biu biu biu~" }
+  ]
+}
+</script>
+<style>
+:root {
+  --particle-count: 50;
+  --color-primary: #ff6b9d;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: radial-gradient(ellipse at 50% 100%, #1c0613 0%, #0a0208 60%, #050103 100%);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+  cursor: pointer;
+}
+.center-text {
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+  white-space: nowrap;
+}
+.center-text .main {
+  font-size: clamp(22px, 6.4vw, 50px);
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 2px;
+  text-shadow: 0 0 18px var(--color-primary), 0 0 38px rgba(255,107,157,0.45);
+  animation: pulse 2s ease-in-out infinite;
+}
+.center-text .sub {
+  margin-top: 12px;
+  font-size: clamp(11px, 2.4vw, 14px);
+  color: rgba(255,255,255,0.45);
+  letter-spacing: 6px;
+}
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 0.95; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: rgba(255,255,255,0.4);
+  font-size: 12px;
+  letter-spacing: 4px;
+  pointer-events: none;
+  user-select: none;
+  animation: hintFloat 2.6s ease-in-out infinite;
+}
+@keyframes hintFloat {
+  0%, 100% { transform: translateX(-50%) translateY(0); opacity: 0.4; }
+  50% { transform: translateX(-50%) translateY(-4px); opacity: 0.75; }
+}
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(4,1,6,0.55) 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .center-text .main, .hint { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="vignette" aria-hidden="true"></div>
+<canvas id="stage"></canvas>
+<div class="center-text">
+  <div class="main"><span data-text="loveText">喜欢你 biu biu biu~</span></div>
+  <div class="sub">轻触屏幕 · 发射爱心</div>
+</div>
+<div class="hint">TAP ANYWHERE</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var COUNT = Math.max(20, Math.min(100, parseInt(cssVar('--particle-count'), 10) || 50));
+  var C1 = cssVar('--color-primary') || '#ff6b9d';
+
+  function hexToRgb(hex) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
+    return { r: parseInt(hex.slice(0, 2), 16), g: parseInt(hex.slice(2, 4), 16), b: parseInt(hex.slice(4, 6), 16) };
+  }
+  var base = hexToRgb(C1);
+  function tint(alpha) {
+    return 'rgba(' + base.r + ',' + base.g + ',' + base.b + ',' + alpha + ')';
+  }
+  // 浅色高光（混入白色）
+  function highlight(alpha) {
+    var r = Math.min(255, base.r + 60);
+    var g = Math.min(255, base.g + 60);
+    var b = Math.min(255, base.b + 60);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  }
+
+  function heartPath(x, y, s) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + s * 0.3);
+    ctx.bezierCurveTo(x, y, x - s * 0.5, y - s * 0.2, x - s * 0.5, y + s * 0.1);
+    ctx.bezierCurveTo(x - s * 0.5, y + s * 0.4, x - s * 0.1, y + s * 0.6, x, y + s * 0.9);
+    ctx.bezierCurveTo(x + s * 0.1, y + s * 0.6, x + s * 0.5, y + s * 0.4, x + s * 0.5, y + s * 0.1);
+    ctx.bezierCurveTo(x + s * 0.5, y - s * 0.2, x, y, x, y + s * 0.3);
+    ctx.closePath();
+  }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  // 环境浮心（缓慢上浮的淡爱心，营造氛围）
+  var ambient = [];
+  for (var i = 0; i < 14; i++) {
+    ambient.push({
+      size: rand(6, 14),
+      x: rand(0, W),
+      y: rand(0, H),
+      speed: rand(0.2, 0.6),
+      amp: rand(8, 24),
+      freq: rand(0.3, 0.8),
+      phase: rand(0, Math.PI * 2),
+      alpha: rand(0.05, 0.12)
+    });
+  }
+
+  var hearts = [];
+  var bius = [];
+
+  function launch() {
+    for (var i = 0; i < COUNT; i++) {
+      var sx = rand(W * 0.1, W * 0.9);
+      hearts.push({
+        x: sx,
+        y: H + rand(0, 24),
+        vx: rand(-2.6, 2.6),
+        vy: -rand(9, 15),
+        size: rand(7, 16),
+        rot: rand(-0.2, 0.2),
+        vr: rand(-0.06, 0.06),
+        life: 1,
+        decay: rand(0.004, 0.009),
+        wobble: rand(0, Math.PI * 2),
+        wf: rand(0.1, 0.25)
+      });
+    }
+    // 随发射附带的 "biu~" 文字
+    var biuCount = Math.min(4, Math.ceil(COUNT / 18));
+    for (var j = 0; j < biuCount; j++) {
+      bius.push({
+        x: rand(W * 0.2, W * 0.8),
+        y: H - rand(10, 60),
+        vy: -rand(2.5, 4.5),
+        vx: rand(-0.6, 0.6),
+        life: 1,
+        decay: rand(0.012, 0.02),
+        size: rand(14, 22),
+        rot: rand(-0.15, 0.15)
+      });
+    }
+    if (hearts.length > 800) hearts.splice(0, hearts.length - 800);
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+    var t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+
+    // 环境爱心
+    ctx.globalCompositeOperation = 'source-over';
+    for (var k = 0; k < ambient.length; k++) {
+      var a = ambient[k];
+      a.y -= a.speed * dt;
+      if (a.y < -30) { a.y = H + 30; a.x = rand(0, W); }
+      var x = a.x + Math.sin(t * a.freq + a.phase) * a.amp;
+      ctx.save();
+      ctx.translate(x, a.y);
+      ctx.rotate(Math.sin(t * a.freq + a.phase) * 0.2);
+      ctx.globalAlpha = a.alpha;
+      ctx.fillStyle = C1;
+      heartPath(0, 0, a.size);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 飞散爱心（加法混合制造发光感）
+    ctx.globalCompositeOperation = 'lighter';
+    for (var j = hearts.length - 1; j >= 0; j--) {
+      var h = hearts[j];
+      h.vy += 0.22 * dt;            // 重力
+      h.vx *= Math.pow(0.99, dt);   // 水平阻尼
+      h.wobble += h.wf * dt;
+      h.x += h.vx * dt + Math.sin(h.wobble) * 0.3 * dt;
+      h.y += h.vy * dt;
+      h.rot += h.vr * dt;
+      h.life -= h.decay * dt;
+      if (h.life <= 0 || h.y > H + 40) { hearts.splice(j, 1); continue; }
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.rot);
+      var al = Math.max(0, h.life);
+      // 外发光
+      ctx.globalAlpha = al * 0.22;
+      heartPath(0, 0, h.size * 2);
+      ctx.fillStyle = tint(1);
+      ctx.fill();
+      // 实心
+      ctx.globalAlpha = al * 0.95;
+      heartPath(0, 0, h.size);
+      ctx.fillStyle = C1;
+      ctx.fill();
+      // 高光
+      ctx.globalAlpha = al * 0.5;
+      heartPath(-h.size * 0.18, -h.size * 0.05, h.size * 0.5);
+      ctx.fillStyle = highlight(1);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // biu~ 文字
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.font = '700 18px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (var m = bius.length - 1; m >= 0; m--) {
+      var b = bius[m];
+      b.vy += 0.05 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= b.decay * dt;
+      if (b.life <= 0) { bius.splice(m, 1); continue; }
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.rot);
+      ctx.globalAlpha = Math.max(0, b.life);
+      ctx.fillStyle = C1;
+      ctx.shadowColor = C1;
+      ctx.shadowBlur = 12;
+      ctx.fillText('biu~', 0, 0);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  var lastTouch = 0;
+  window.addEventListener('touchstart', function (e) {
+    lastTouch = Date.now();
+    launch();
+  }, { passive: true });
+  window.addEventListener('click', function () {
+    if (Date.now() - lastTouch < 600) return; // 触屏已处理，忽略随后的合成 click
+    launch();
+  });
+
+  // 进场先来一波
+  setTimeout(launch, 450);
+})();
+</script>
+</body>
+</html>

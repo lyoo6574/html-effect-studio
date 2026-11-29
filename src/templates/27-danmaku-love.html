@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>满屏关心弹幕</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "关心弹幕",
+  "category": "浪漫",
+  "description": "深色渐变背景上多条关心话语以圆角半透明卡片形式从右向左滚动，弹幕速度与卡片颜色可调",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='bg' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23240a1c'/><stop offset='1' stop-color='%23080210'/></linearGradient></defs><rect width='120' height='68' fill='url(%23bg)'/><g><rect x='6' y='12' width='56' height='14' rx='7' fill='%23ff6b9d' opacity='.28'/><rect x='6' y='12' width='56' height='14' rx='7' fill='none' stroke='%23ff6b9d' stroke-width='.8' opacity='.6'/><text x='34' y='22' font-size='7' fill='%23ffd6e4' text-anchor='middle' font-family='PingFang SC'>记得按时吃饭哦</text></g><g><rect x='68' y='34' width='48' height='14' rx='7' fill='%23ff6b9d' opacity='.22'/><rect x='68' y='34' width='48' height='14' rx='7' fill='none' stroke='%23ff6b9d' stroke-width='.8' opacity='.5'/><text x='92' y='44' font-size='7' fill='%23ffd6e4' text-anchor='middle' font-family='PingFang SC'>早点休息呀</text></g><g><rect x='14' y='50' width='40' height='12' rx='6' fill='%23ff6b9d' opacity='.2'/><text x='34' y='58' font-size='6' fill='%23ffd6e4' text-anchor='middle' font-family='PingFang SC'>多喝热水</text></g></svg>",
+  "params": [
+    { "key": "danmakuSpeed", "type": "range", "label": "弹幕速度", "min": 3, "max": 20, "default": 8 },
+    { "key": "cardColor", "type": "color", "label": "卡片颜色", "default": "#ff6b9d" },
+    { "key": "caringText", "type": "text", "label": "关心语", "default": "记得按时吃饭哦" }
+  ]
+}
+</script>
+<style>
+:root {
+  --danmaku-speed: 8;
+  --card-color: #ff6b9d;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: linear-gradient(180deg, #260b1f 0%, #120414 55%, #08020e 100%);
+  color: #fff;
+}
+.bg-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 30%, rgba(255,107,157,0.16), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 85% 75%, rgba(255,143,187,0.12), transparent 70%);
+}
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(4,1,8,0.55) 100%);
+}
+#track {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+.card {
+  position: absolute;
+  white-space: nowrap;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  color: #fff;
+  background: rgba(255, 107, 157, 0.16);
+  border: 1px solid rgba(255, 107, 157, 0.45);
+  box-shadow: 0 4px 18px rgba(255, 107, 157, 0.18), inset 0 0 12px rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  text-shadow: 0 0 8px rgba(255, 107, 157, 0.5);
+  will-change: transform;
+  user-select: none;
+}
+.card .emoji {
+  margin-right: 6px;
+  opacity: 0.9;
+}
+.card.lg { font-size: 18px; padding: 11px 20px; }
+.card.sm { font-size: 12px; padding: 7px 13px; }
+.title {
+  position: fixed;
+  left: 50%;
+  top: 24px;
+  transform: translateX(-50%);
+  z-index: 3;
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+}
+.title .t {
+  font-size: clamp(16px, 4.4vw, 26px);
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: rgba(255,255,255,0.9);
+  text-shadow: 0 0 14px var(--card-color);
+}
+.title .s {
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: 6px;
+  color: rgba(255,255,255,0.4);
+}
+</style>
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+<div id="track"></div>
+<div class="vignette" aria-hidden="true"></div>
+<div class="title">
+  <div class="t">满屏关心</div>
+  <div class="s">CARING FOR YOU</div>
+</div>
+<span data-text="caringText" style="display:none">记得按时吃饭哦</span>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+
+  var SPEED = Math.max(3, Math.min(20, parseFloat(cssVar('--danmaku-speed')) || 8));
+  var CARD_COLOR = cssVar('--card-color') || '#ff6b9d';
+
+  var textSpan = document.querySelector('[data-text="caringText"]');
+  var raw = textSpan ? textSpan.textContent : '';
+  if (!raw) raw = '记得按时吃饭哦';
+  // 支持 \n 多条关心语
+  var phrases = raw.replace(/\\n/g, '\n').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!phrases.length) phrases = ['记得按时吃饭哦'];
+
+  // 卡片颜色变体（透明度梯度）
+  function hexToRgb(hex) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
+    return { r: parseInt(hex.slice(0, 2), 16), g: parseInt(hex.slice(2, 4), 16), b: parseInt(hex.slice(4, 6), 16) };
+  }
+  var rgb = hexToRgb(CARD_COLOR);
+  var rgba = function (a) { return 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + a + ')'; };
+
+  var EMOJIS = ['❤', '💕', '💗', '🌸', '✨', '🥰', '🍀', '☕'];
+  var track = document.getElementById('track');
+  var W = window.innerWidth;
+  var H = window.innerHeight;
+  var lanes = Math.max(6, Math.floor(H / 60));
+  var laneH = H / lanes;
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  var cards = [];
+
+  function spawn() {
+    var phrase = pick(phrases);
+    var lane = Math.floor(Math.random() * lanes);
+    var top = lane * laneH + rand(4, laneH - 36);
+    if (top > H - 40) top = H - 40;
+    var sizeRoll = Math.random();
+    var cls = sizeRoll < 0.2 ? 'lg' : (sizeRoll < 0.55 ? '' : 'sm');
+    var el = document.createElement('div');
+    el.className = 'card ' + cls;
+    var emoji = pick(EMOJIS);
+    el.innerHTML = '<span class="emoji">' + emoji + '</span>' + phrase;
+    // 颜色应用
+    var alpha = rand(0.12, 0.26).toFixed(3);
+    var borderA = rand(0.35, 0.6).toFixed(3);
+    el.style.background = rgba(alpha);
+    el.style.borderColor = rgba(borderA);
+    el.style.boxShadow = '0 4px 18px ' + rgba(0.18) + ', inset 0 0 12px rgba(255,255,255,0.05)';
+    el.style.textShadow = '0 0 8px ' + rgba(0.5);
+    el.style.top = top + 'px';
+    // 速度叠加随机扰动
+    var spd = SPEED * rand(0.8, 1.25);
+    var width = 0;
+    // 初始放在屏幕右侧外
+    el.style.transform = 'translateX(' + (W + 20) + 'px)';
+    track.appendChild(el);
+    width = el.offsetWidth;
+    cards.push({ el: el, x: W + 20, w: width, spd: spd });
+  }
+
+  function tick() {
+    for (var i = cards.length - 1; i >= 0; i--) {
+      var c = cards[i];
+      c.x -= c.spd;
+      c.el.style.transform = 'translateX(' + c.x + 'px)';
+      if (c.x + c.w < -20) {
+        c.el.remove();
+        cards.splice(i, 1);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // 周期性生成卡片，保持画面满屏
+  function scheduleSpawn() {
+    spawn();
+    var delay = 380 + Math.random() * 520; // 0.38~0.9s
+    setTimeout(scheduleSpawn, delay);
+  }
+  // 起手先铺几张，错开位置
+  function seed() {
+    var n = Math.min(lanes, 8);
+    for (var i = 0; i < n; i++) {
+      setTimeout(spawn, i * 220);
+    }
+  }
+  seed();
+  setTimeout(scheduleSpawn, 800);
+
+  window.addEventListener('resize', function () {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    lanes = Math.max(6, Math.floor(H / 60));
+    laneH = H / lanes;
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>粒子文字汇聚</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "粒子文字汇聚",
+  "category": "互动",
+  "description": "黑色画布上大量粒子从随机位置飞向目标位置汇聚成文字，循环汇聚停留散开再汇聚，文字内容可自定义",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%23050108'/><g fill='%23ff4757'><circle cx='24' cy='16' r='1.3'/><circle cx='34' cy='14' r='1.3'/><circle cx='44' cy='18' r='1.3'/><circle cx='18' cy='26' r='1.3'/><circle cx='92' cy='20' r='1.3'/><circle cx='102' cy='16' r='1.3'/><circle cx='96' cy='30' r='1.3'/><circle cx='30' cy='48' r='1.3'/><circle cx='88' cy='50' r='1.3'/><circle cx='14' cy='40' r='1.2'/><circle cx='108' cy='44' r='1.2'/></g><text x='60' y='44' font-size='20' fill='%23ff4757' text-anchor='middle' font-family='PingFang SC' font-weight='700' opacity='.88'>福</text></svg>",
+  "params": [
+    { "key": "particleCount", "type": "range", "label": "粒子数量", "min": 500, "max": 5000, "default": 2000, "unit": "个" },
+    { "key": "textColor", "type": "color", "label": "文字颜色", "default": "#ff4757" },
+    { "key": "displayText", "type": "text", "label": "显示文字", "default": "新年快乐" },
+    { "key": "animSpeed", "type": "range", "label": "动画速度", "min": 1, "max": 10, "default": 5 }
+  ]
+}
+</script>
+<style>
+:root {
+  --particle-count: 2000;
+  --text-color: #ff4757;
+  --anim-speed: 5;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: radial-gradient(ellipse at 50% 50%, #0c0306 0%, #060104 65%, #030002 100%);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(2,0,4,0.6) 100%);
+}
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: rgba(255,255,255,0.32);
+  font-size: 11px;
+  letter-spacing: 4px;
+  pointer-events: none;
+  user-select: none;
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="hint">PARTICLE TEXT</div>
+<span data-text="displayText" style="display:none">新年快乐</span>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  // 文字内容从 data-text 读取
+  var textSpan = document.querySelector('[data-text="displayText"]');
+  var TEXT = textSpan ? textSpan.textContent : '';
+  if (!TEXT) TEXT = '新年快乐';
+
+  var COUNT = Math.max(500, Math.min(5000, parseInt(cssVar('--particle-count'), 10) || 2000));
+  var COLOR = cssVar('--text-color') || '#ff4757';
+  var SPEED = Math.max(1, Math.min(10, parseInt(cssVar('--anim-speed'), 10) || 5));
+
+  function hexToRgb(hex) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
+    return { r: parseInt(hex.slice(0, 2), 16), g: parseInt(hex.slice(2, 4), 16), b: parseInt(hex.slice(4, 6), 16) };
+  }
+  var rgb = hexToRgb(COLOR);
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    rebuildTargets();
+  }
+
+  // 离屏画布采样文字像素
+  var off = document.createElement('canvas');
+  var octx = off.getContext('2d');
+  var targets = [];
+
+  function rebuildTargets() {
+    var short = Math.min(W, H);
+    // 字号根据屏幕和字数自适应
+    var chars = TEXT.length;
+    var fontSize = Math.max(40, Math.min(short * 0.5, (W * 0.82) / Math.max(chars, 2) * 1.6));
+    var pad = Math.round(fontSize * 0.3);
+    off.width = W;
+    off.height = H;
+    octx.clearRect(0, 0, W, H);
+    octx.fillStyle = COLOR;
+    octx.font = '700 ' + fontSize + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    octx.textAlign = 'center';
+    octx.textBaseline = 'middle';
+    octx.fillText(TEXT, W / 2, H / 2);
+
+    var img = octx.getImageData(0, 0, W, H);
+    var data = img.data;
+    var step = 3; // 采样步长
+    var pts = [];
+    for (var y = 0; y < H; y += step) {
+      for (var x = 0; x < W; x += step) {
+        if (data[(y * W + x) * 4 + 3] > 128) {
+          pts.push({ x: x, y: y });
+        }
+      }
+    }
+    // 打乱
+    for (var k = pts.length - 1; k > 0; k--) {
+      var r = Math.floor(Math.random() * (k + 1));
+      var tmp = pts[k]; pts[k] = pts[r]; pts[r] = tmp;
+    }
+    // 分配目标给每个粒子
+    targets = [];
+    for (var i = 0; i < COUNT; i++) {
+      var p = pts.length ? pts[i % pts.length] : { x: W / 2, y: H / 2 };
+      // 多个粒子落到同一像素时做轻微偏移
+      var ox = (Math.random() - 0.5) * 1.6;
+      var oy = (Math.random() - 0.5) * 1.6;
+      targets.push({ x: p.x + ox, y: p.y + oy });
+    }
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  // 粒子初始化
+  var particles = [];
+  function randPos() {
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H
+    };
+  }
+  function initParticles() {
+    particles = [];
+    for (var i = 0; i < COUNT; i++) {
+      var p = randPos();
+      particles.push({
+        x: p.x,
+        y: p.y,
+        tx: targets[i] ? targets[i].x : W / 2,
+        ty: targets[i] ? targets[i].y : H / 2,
+        sx: p.x,  // 散开目标
+        sy: p.y,
+        vx: 0, vy: 0,
+        size: 1.1 + Math.random() * 1.1,
+        jitter: Math.random() * Math.PI * 2,
+        jf: 0.04 + Math.random() * 0.06
+      });
+    }
+  }
+  initParticles();
+
+  function reassignScatter() {
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      var r = randPos();
+      p.sx = r.x; p.sy = r.y;
+    }
+  }
+
+  // 阶段：gather -> hold -> scatter -> gather ...
+  var phase = 'gather';
+  var phaseT = 0;
+  var speedFactor = SPEED / 5; // 1 = 默认
+  // 缓动系数：speed 越大汇聚越快
+  var ease = 0.018 + SPEED * 0.008;
+  var gatherDur = 2200 / speedFactor;
+  var holdDur = 1400 / speedFactor;
+  var scatterDur = 1300 / speedFactor;
+
+  var last = performance.now();
+  function frame(now) {
+    var dtMs = Math.min(now - last, 50);
+    last = now;
+    var dt = dtMs / 16.667;
+    phaseT += dtMs;
+
+    // 拖尾：用半透明黑覆盖代替 clearRect，营造轻微残影
+    ctx.fillStyle = 'rgba(5,1,8,0.32)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    var t = now / 1000;
+    if (phase === 'gather') {
+      for (var i = 0; i < particles.length; i++) {
+        var p = particles[i];
+        p.x += (p.tx - p.x) * ease * dt;
+        p.y += (p.ty - p.y) * ease * dt;
+      }
+      if (phaseT >= gatherDur) { phase = 'hold'; phaseT = 0; }
+    } else if (phase === 'hold') {
+      for (var j = 0; j < particles.length; j++) {
+        var p2 = particles[j];
+        p2.jitter += p2.jf * dt;
+        p2.x = p2.tx + Math.sin(p2.jitter) * 0.8;
+        p2.y = p2.ty + Math.cos(p2.jitter * 1.3) * 0.8;
+      }
+      if (phaseT >= holdDur) {
+        phase = 'scatter';
+        phaseT = 0;
+        reassignScatter();
+      }
+    } else if (phase === 'scatter') {
+      for (var m = 0; m < particles.length; m++) {
+        var p3 = particles[m];
+        p3.x += (p3.sx - p3.x) * ease * 1.1 * dt;
+        p3.y += (p3.sy - p3.y) * ease * 1.1 * dt;
+      }
+      if (phaseT >= scatterDur) {
+        phase = 'gather';
+        phaseT = 0;
+      }
+    }
+
+    // 绘制粒子
+    for (var n = 0; n < particles.length; n++) {
+      var pp = particles[n];
+      var al = phase === 'scatter' ? 0.5 : 0.85;
+      ctx.fillStyle = 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + al + ')';
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, pp.size, 0, 6.283);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

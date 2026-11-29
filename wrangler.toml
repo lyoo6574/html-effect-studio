@@ -7,7 +7,6 @@ main = "worker.js"
 [assets]
 directory = "."
 binding = "ASSETS"
-not_found_handling = "404-page"
 
 # 未来扩展：KV 命名空间（用户反馈、访问统计等）
 # [[kv_namespaces]]

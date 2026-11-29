@@ -49,7 +49,9 @@ function buildControl(p, state, commit) {
     const input = document.createElement('input');
     input.type = 'color';
     input.value = state.params[p.key];
+    // input 事件实时响应，change 事件兜底（部分移动浏览器 input 不触发）
     input.addEventListener('input', () => commit(p.key, input.value));
+    input.addEventListener('change', () => commit(p.key, input.value));
     group.appendChild(input);
   } else if (p.type === 'text') {
     group.appendChild(label);

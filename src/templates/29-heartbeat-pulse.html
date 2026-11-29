@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>心跳节奏爱心</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "心跳节奏爱心",
+  "category": "浪漫",
+  "description": "深色背景中央一颗大爱心按心跳节奏 lub-dub 双搏脉动，多层光晕向外扩散，表白文字随节奏轻浮",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='g' cx='0.5' cy='0.5' r='0.7'><stop offset='0' stop-color='#3a0a1a'/><stop offset='1' stop-color='#0a0408'/></radialGradient></defs><rect width='120' height='68' fill='url(#g)'/><circle cx='60' cy='34' r='22' fill='#ff2d55' opacity='.12'/><circle cx='60' cy='34' r='14' fill='#ff2d55' opacity='.22'/><path d='M60 44 C52 38 44 32 44 25 C44 20 49 17 53 20 C56 22 58 24 60 27 C62 24 64 22 67 20 C71 17 76 20 76 25 C76 32 68 38 60 44 Z' fill='#ff2d55'/></svg>",
+  "params": [
+    { "key": "heartbeatSpeed", "type": "range", "label": "心跳速度", "min": 30, "max": 120, "default": 60, "unit": "BPM" },
+    { "key": "heartColor", "type": "color", "label": "爱心颜色", "default": "#ff2d55" },
+    { "key": "loveText", "type": "text", "label": "表白文字", "default": "我的心跳为你而动" }
+  ]
+}
+</script>
+<style>
+:root{
+  --heartbeat-speed:60;
+  --heart-color:#ff2d55;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  overflow:hidden;
+  position:relative;
+  background:radial-gradient(900px 700px at 50% 45%,#2a0a18 0%,#160510 55%,#080206 100%);
+  font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+}
+.stage{
+  position:fixed;inset:0;z-index:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;
+}
+/* 心跳周期：60s / BPM。lub-dub 双搏 */
+.heart-wrap{
+  position:relative;
+  width:min(60vmin,360px);aspect-ratio:1;
+  display:flex;align-items:center;justify-content:center;
+  animation:beat calc(60s / var(--heartbeat-speed)) ease-in-out infinite;
+  transform-origin:center;
+}
+@keyframes beat{
+  0%   { transform:scale(1); }
+  12%  { transform:scale(1.18); }
+  22%  { transform:scale(1.02); }
+  34%  { transform:scale(1.14); }
+  46%  { transform:scale(1); }
+  100% { transform:scale(1); }
+}
+.heart{
+  width:100%;height:100%;
+  filter:drop-shadow(0 0 18px var(--heart-color)) drop-shadow(0 0 42px var(--heart-color));
+}
+.heart path{ fill:var(--heart-color); }
+
+/* 光晕扩散环 */
+.halo{
+  position:absolute;top:50%;left:50%;
+  width:min(46vmin,280px);aspect-ratio:1;border-radius:50%;
+  transform:translate(-50%,-50%) scale(1);
+  border:2px solid var(--heart-color);
+  opacity:0;pointer-events:none;
+  animation:halo calc(60s / var(--heartbeat-speed)) ease-out infinite;
+}
+.halo.h2{ animation-delay:calc(60s / var(--heartbeat-speed) * 0.5); }
+@keyframes halo{
+  0%   { transform:translate(-50%,-50%) scale(0.7); opacity:0; }
+  14%  { opacity:.55; }
+  100% { transform:translate(-50%,-50%) scale(2.4); opacity:0; }
+}
+
+/* 表白文字 */
+.text{
+  position:fixed;left:50%;bottom:14vh;transform:translateX(-50%);z-index:2;
+  pointer-events:none;white-space:nowrap;
+  font-size:clamp(18px,3.4vw,26px);font-weight:600;letter-spacing:4px;
+  color:rgba(255,255,255,.92);
+  text-shadow:0 0 12px var(--heart-color),0 0 28px rgba(255,45,85,.45);
+  animation:textFloat calc(60s / var(--heartbeat-speed)) ease-in-out infinite;
+}
+@keyframes textFloat{
+  0%,100%{ transform:translateX(-50%) translateY(0); opacity:.7; }
+  34%{ transform:translateX(-50%) translateY(-6px); opacity:1; }
+}
+
+@media (prefers-reduced-motion:reduce){
+  .heart-wrap,.halo,.text{ animation:none; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="halo"></div>
+  <div class="halo h2"></div>
+  <div class="heart-wrap">
+    <svg class="heart" viewBox="0 0 120 110" aria-hidden="true">
+      <path d="M60 98 C44 84 18 66 18 42 C18 28 29 19 41 19 C49 19 56 24 60 31 C64 24 71 19 79 19 C91 19 102 28 102 42 C102 66 76 84 60 98 Z"/>
+    </svg>
+  </div>
+</div>
+<div class="text"><span data-text="loveText">我的心跳为你而动</span></div>
+<script>
+(function () {
+  'use strict';
+  /* 颜色作用于 SVG fill 与发光阴影，需在运行时同步（避免 :root 字符串引号问题） */
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var color = cssVar('--heart-color') || '#ff2d55';
+  root.style.setProperty('--heart-color', color);
+})();
+</script>
+</body>
+</html>

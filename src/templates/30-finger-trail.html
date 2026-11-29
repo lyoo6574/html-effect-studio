@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>手指跟随拖尾</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "手指跟随拖尾",
+  "category": "互动",
+  "description": "纯黑全屏 Canvas，手指或鼠标移动时留下彩色粒子拖尾，粒子衰减扩散，颜色沿轨迹渐变流动",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='#000'/><g fill='none' stroke-linecap='round'><path d='M14 52 Q34 30 58 34 T104 16' stroke='#00ffd5' stroke-width='2.2' opacity='.95'/><path d='M14 52 Q34 30 58 34 T104 16' stroke='#5effb0' stroke-width='1' opacity='.6'/></g><g fill='#00ffd5'><circle cx='104' cy='16' r='2.6'/><circle cx='92' cy='22' r='1.6' opacity='.7'/><circle cx='80' cy='28' r='1.2' opacity='.5'/><circle cx='40' cy='40' r='1.4' opacity='.6'/><circle cx='22' cy='48' r='1.2' opacity='.4'/></g><circle cx='58' cy='34' r='3' fill='#fff'/></svg>",
+  "params": [
+    { "key": "particleCount", "type": "range", "label": "粒子数量", "min": 10, "max": 50, "default": 20, "unit": "个" },
+    { "key": "trailColor", "type": "color", "label": "拖尾颜色", "default": "#00ffd5" },
+    { "key": "particleSize", "type": "range", "label": "粒子大小", "min": 2, "max": 10, "default": 5, "unit": "px" }
+  ]
+}
+</script>
+<style>
+:root{
+  --particle-count:20;
+  --trail-color:#00ffd5;
+  --particle-size:5;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  overflow:hidden;
+  background:#000;
+  font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+  touch-action:none;
+}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+.hint{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:2;
+  color:rgba(255,255,255,.45);font-size:13px;letter-spacing:3px;pointer-events:none;user-select:none;
+  transition:opacity .8s ease;
+}
+.hint.gone{opacity:0}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="hint" id="hint">移动手指或鼠标 · 留下流光拖尾</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  function clampInt(v, lo, hi, def) {
+    v = parseInt(v, 10);
+    if (!isFinite(v)) v = def;
+    return Math.max(lo, Math.min(hi, v));
+  }
+  var count = clampInt(cssVar('--particle-count'), 10, 50, 20);
+  var size = clampInt(cssVar('--particle-size'), 2, 10, 5);
+  var baseColor = cssVar('--trail-color') || '#00ffd5';
+
+  /* 把颜色转成 HSL，便于沿轨迹做色相渐变 */
+  function hexToHsl(hex) {
+    var m = hex.replace('#', '');
+    if (m.length === 3) m = m[0] + m[0] + m[1] + m[1] + m[2] + m[2];
+    var n = parseInt(m, 16);
+    if (isNaN(n)) return { h: 170, s: 100, l: 55 };
+    var r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var d = max - min, h = 0, s = 0, l = (max + min) / 2;
+    if (d !== 0) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h *= 60;
+    }
+    return { h: h, s: s * 100, l: l * 100 };
+  }
+  var baseHsl = hexToHsl(baseColor);
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  var particles = [];
+  var hueCursor = 0; /* 随时间漂移的色相基准，形成流动渐变 */
+
+  function emit(x, y, vx, vy) {
+    var i, ang, spd;
+    for (i = 0; i < count; i++) {
+      ang = Math.atan2(vy, vx) + rand(-0.6, 0.6);
+      spd = rand(0.4, 2.4);
+      var hue = (baseHsl.h + Math.sin(hueCursor + i * 0.3) * 40 + 360) % 360;
+      particles.push({
+        x: x + rand(-2, 2),
+        y: y + rand(-2, 2),
+        vx: Math.cos(ang) * spd + vx * 0.15,
+        vy: Math.sin(ang) * spd + vy * 0.15,
+        r: size * rand(0.6, 1.2),
+        life: 1,
+        decay: rand(0.012, 0.026),
+        hue: hue,
+        sat: baseHsl.s,
+        light: baseHsl.l
+      });
+    }
+    if (particles.length > 1400) particles.splice(0, particles.length - 1400);
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+    hueCursor += 0.04 * dt;
+    /* 半透明黑覆盖，制造拖尾衰减余韵 */
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    var i;
+    for (i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.vy += 0.02 * dt;            /* 轻微下坠 */
+      p.vx *= Math.pow(0.96, dt);   /* 阻尼扩散 */
+      p.vy *= Math.pow(0.96, dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= p.decay * dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      var r = Math.max(0.4, p.r * p.life);
+      var a = p.life;
+      var grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
+      grad.addColorStop(0, 'hsla(' + p.hue.toFixed(0) + ',' + p.sat.toFixed(0) + '%,' + (p.light + 10) + '%,' + a.toFixed(3) + ')');
+      grad.addColorStop(0.4, 'hsla(' + p.hue.toFixed(0) + ',' + p.sat.toFixed(0) + '%,' + p.light + '%,' + (a * 0.5).toFixed(3) + ')');
+      grad.addColorStop(1, 'hsla(' + p.hue.toFixed(0) + ',' + p.sat.toFixed(0) + '%,' + p.light + '%,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 3, 0, 6.283);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* 指针移动 → 发射粒子 */
+  var lastX = null, lastY = null;
+  function hideHint() {
+    var h = document.getElementById('hint');
+    if (h) h.classList.add('gone');
+  }
+  function move(x, y) {
+    if (lastX == null) { lastX = x; lastY = y; return; }
+    var dx = x - lastX, dy = y - lastY;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 1.5) { lastX = x; lastY = y; return; }
+    emit(x, y, dx, dy);
+    lastX = x; lastY = y;
+    hideHint();
+  }
+
+  window.addEventListener('mousemove', function (e) {
+    move(e.clientX, e.clientY);
+  }, { passive: true });
+
+  window.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches[0]) {
+      move(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  }, { passive: true });
+  window.addEventListener('touchstart', function (e) {
+    if (e.touches && e.touches[0]) {
+      lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+      emit(lastX, lastY, 0, 0);
+      hideHint();
+    }
+  }, { passive: true });
+  window.addEventListener('touchend', function () {
+    lastX = null; lastY = null;
+  }, { passive: true });
+})();
+</script>
+</body>
+</html>

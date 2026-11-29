@@ -1,17 +1,13 @@
 {
   "name": "html-effect-studio",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "private": true,
   "description": "HTML特效可视化定制平台 — 模板库 + 可视化参数调整 + 一键导出 + Cloudflare Workers API 扩展",
   "scripts": {
     "serve": "python3 -m http.server 4173",
     "test": "node tests/smoke.mjs",
-    "build": "echo \"no build step\"",
-    "dev": "npx wrangler dev",
-    "deploy": "npx wrangler deploy"
-  },
-  "devDependencies": {
-    "wrangler": "^3.99.0"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
   }
 }
