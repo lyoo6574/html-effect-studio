@@ -1,34 +1,66 @@
 # HTML特效工作室（HTML Effect Studio）
 
-一个**纯静态、零构建**的 HTML 特效可视化定制平台 MVP。
+一个**零构建、全栈可扩展**的 HTML 特效可视化定制平台。
 
 用户从模板库挑选特效模板 → 在浏览器里可视化调整参数、替换照片 → 一键导出**可直接双击运行的 HTML 文件**（或 ZIP 包）。所有操作在本地浏览器完成，**不存储任何用户修改**；基础模板代码永远保持原样，每个人都在同一份基础代码上加工并带走自己的版本。
 
 内置 **24 个成品特效模板**（粒子 / 贺卡 / 节日 / 氛围 / 互动），移动端优先适配（预览置顶 + 横滑模板条）。
 
+后端基于 **Cloudflare Workers**，前端静态资源 + API 一体部署，支持未来扩展用户系统、数据分析、模板市场等业务。
+
 ## 快速开始
 
 ```bash
-# 方式一：任意静态服务器（推荐）
+# 方式一：本地静态服务器（仅前端）
 python3 -m http.server 4173
-# 然后浏览器打开 http://localhost:4173
+# 浏览器打开 http://localhost:4173
 
-# 方式二：npx 临时服务器
-npx serve .
+# 方式二：Wrangler 本地开发（前端 + API）
+npx wrangler dev
+# 浏览器打开 http://localhost:8787
 
 # 注意：直接双击 index.html 无法运行——应用依赖 fetch 加载模板，
-# Chrome / Edge 在 file:// 协议下会拦截 fetch 请求。请使用上述静态服务器。
+# Chrome / Edge 在 file:// 协议下会拦截 fetch 请求。请使用上述服务器。
 ```
 
-## 部署（免费）
+## 部署到 Cloudflare Workers（推荐）
 
-整个目录就是一个静态站点，拖到以下任一平台即可：
+### Git 自动部署
 
-- **Netlify Drop**：https://app.netlify.com/drop ，拖入文件夹，几十秒拿线上地址
-- **Vercel / Cloudflare Pages**：连接 Git 仓库或拖拽部署
-- **GitHub Pages**：仓库 Settings → Pages → 选择分支即可
+1. 将代码推送到 GitHub 仓库
+2. 打开 https://dash.cloudflare.com → Workers & Pages → Create
+3. 选择 **Continue with GitHub**，授权并选择仓库
+4. Cloudflare 自动识别 `wrangler.toml` 配置
+5. 构建命令留空，部署命令保持默认 `npx wrangler deploy`
+6. 点 Deploy，几十秒后拿到 `https://html-effect-studio.<子域>.workers.dev` 地址
 
-无任何构建步骤、无任何依赖安装。
+### 命令行部署
+
+```bash
+npx wrangler deploy
+```
+
+### API 接口
+
+部署后自动获得以下 API（可在 `worker.js` 的 ROUTES 表中扩展）：
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/health` | 健康检查 |
+| GET | `/api/templates` | 获取模板列表 |
+| GET | `/api/ad-config` | 广告位配置（未来可从 KV 下发） |
+| POST | `/api/feedback` | 用户反馈收集 |
+| POST | `/api/track` | 访问统计 |
+
+### 未来扩展（已在配置中预留）
+
+- **KV 命名空间**：取消 `wrangler.toml` 中 `[[kv_namespaces]]` 注释即可启用，用于反馈存储、PV 计数
+- **D1 数据库**：取消 `[[d1_databases]]` 注释即可启用，用于用户系统、模板市场
+- **自定义域名**：Workers → 仓库 → Settings → Domains → Add Custom Domain
+
+## 其他部署平台
+
+也可部署到 Netlify、Vercel 等，但 Workers 方案提供 API 扩展能力，推荐使用。
 
 ## 使用流程
 
@@ -48,6 +80,9 @@ npx serve .
 
 ```
 index.html                  入口页面（三栏布局）
+worker.js                   Cloudflare Worker 入口（API 路由 + 静态资源代理）
+wrangler.toml               Cloudflare Workers 配置（静态资源绑定 / KV / D1 预留）
+.assetsignore               不部署为静态资源的文件列表
 src/
   app.js                    状态管理 + 模块串联
   config.js                 平台配置（广告代码等）
@@ -126,10 +161,18 @@ node tests/smoke.mjs
 
 小程序内广告走"流量主"（有流量门槛）。若小程序是确定方向，建议尽早办域名+备案（约 ¥100/年），初期可先用 Netlify 免费域名快速上线。
 
-## 后续迭代路线（MVP 之后）
+## 后续迭代路线
 
-1. **代码预览**：接入 Monaco Editor（现成的 npm 依赖，加载慢故未进 MVP）
-2. **模板导入**：用户上传自己的 HTML，平台自动识别 `effect-meta` 块即可直接编辑
-3. **AI 生成模板**：接入 LLM 接口生成新模板 HTML（生成后仍按本契约落地）
+**前端**：
+1. **代码预览**：接入 Monaco Editor
+2. **模板导入**：用户上传自己的 HTML，平台自动识别 `effect-meta` 块
+3. **AI 生成模板**：接入 LLM 接口生成新模板 HTML
 4. **缓存**：localStorage 记住最近使用的模板与参数
 5. **素材扩展**：视频素材、音频参数类型
+
+**后端**（基于 Cloudflare Workers API）：
+1. **用户系统**：接入 D1 数据库，支持注册/登录/收藏模板
+2. **模板市场**：用户上传自制模板，社区分享/评分
+3. **数据分析**：KV 存储 PV/UV，后台仪表盘展示热门模板
+4. **动态广告**：服务端下发广告配置，按地域/时段切换
+5. **付费模板**：接入支付，高级模板付费解锁

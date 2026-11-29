@@ -1,0 +1,21 @@
+name = "html-effect-studio"
+compatibility_date = "2025-01-01"
+main = "worker.js"
+
+# 静态资源绑定 —— Worker 通过 env.ASSETS 访问所有静态文件
+# 访客请求 /api/* 走 Worker 逻辑，其余请求自动返回静态文件
+[assets]
+directory = "."
+binding = "ASSETS"
+not_found_handling = "404-page"
+
+# 未来扩展：KV 命名空间（用户反馈、访问统计等）
+# [[kv_namespaces]]
+# binding = "KV"
+# id = "你的KV命名空间ID"
+
+# 未来扩展：D1 数据库（用户系统、模板市场等）
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "html-effect-studio"
+# database_id = "你的D1数据库ID"

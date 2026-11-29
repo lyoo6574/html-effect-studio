@@ -1,0 +1,12 @@
+# 这些文件不作为静态资源部署到 Workers
+wrangler.toml
+worker.js
+package.json
+package-lock.json
+tests/
+README.md
+.git/
+.gitignore
+node_modules/
+*.zip
+*.md
