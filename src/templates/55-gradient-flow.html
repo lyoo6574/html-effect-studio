@@ -4,20 +4,46 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>渐变文字流</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "渐变文字流",
   "category": "文字",
   "description": "多色渐变文字流动，颜色循环变化，流动速度与起始色可调",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g55' x1='0' y1='0' x2='1' y2='0'><stop offset='0' stop-color='#667eea'/><stop offset='0.5' stop-color='#f093fb'/><stop offset='1' stop-color='#667eea'/></linearGradient></defs><text x='60' y='44' font-size='26' font-weight='800' text-anchor='middle' fill='url(#g55)' font-family='sans-serif'>创意无限</text></svg>",
   "params": [
-    { "key": "flowSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 4, "unit": "档" },
-    { "key": "startColor", "type": "color", "label": "起始色", "default": "#667eea" },
-    { "key": "displayText", "type": "text", "label": "显示文字", "default": "创意无限" },
-    { "key": "fontSize", "type": "range", "min": 30, "max": 100, "step": 1, "default": 60, "unit": "px" }
+    {
+      "key": "flowSpeed",
+      "type": "range",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "default": 4,
+      "unit": "档",
+      "label": "流动速度"
+    },
+    {
+      "key": "startColor",
+      "type": "color",
+      "label": "起始色",
+      "default": "#667eea"
+    },
+    {
+      "key": "displayText",
+      "type": "text",
+      "label": "显示文字",
+      "default": "创意无限"
+    },
+    {
+      "key": "fontSize",
+      "type": "range",
+      "min": 30,
+      "max": 100,
+      "step": 1,
+      "default": 60,
+      "unit": "px",
+      "label": "字体大小"
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --flow-speed: 4;

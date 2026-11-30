@@ -4,19 +4,37 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>升空气球</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "升空气球",
   "category": "背景",
   "description": "上传底图后，气球自底部缓缓升起、左右轻摆并循环，颜色为主色的深浅变体",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='#c9e8f5'/><ellipse cx='34' cy='26' rx='13' ry='16' fill='#ff8fab'/><path d='M34 42 L34 58' stroke='#d96a8b' stroke-width='1.5'/><ellipse cx='88' cy='34' rx='11' ry='14' fill='#ffb3c6'/><path d='M88 48 L88 62' stroke='#d96a8b' stroke-width='1.5'/></svg>",
   "params": [
-    { "key": "balloonCount", "type": "range", "min": 5, "max": 30, "step": 1, "default": 15, "unit": "个" },
-    { "key": "colorPrimary", "type": "color", "label": "气球主色", "default": "#ff8fab" },
-    { "key": "backgroundImage", "type": "upload", "label": "底图", "accept": "image/*", "maxSize": 5242880 }
+    {
+      "key": "balloonCount",
+      "type": "range",
+      "min": 5,
+      "max": 30,
+      "step": 1,
+      "default": 15,
+      "unit": "个",
+      "label": "气球数量"
+    },
+    {
+      "key": "colorPrimary",
+      "type": "color",
+      "label": "气球主色",
+      "default": "#ff8fab"
+    },
+    {
+      "key": "backgroundImage",
+      "type": "upload",
+      "label": "底图",
+      "accept": "image/*",
+      "maxSize": 5242880
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --balloon-count: 15;

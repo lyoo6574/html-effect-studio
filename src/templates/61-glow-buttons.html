@@ -4,19 +4,40 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>光效按钮组</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "光效按钮组",
   "category": "商务",
   "description": "悬浮发光按钮组，hover 时光晕扩散，按钮颜色与发光强度可调",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='12' y='26' width='28' height='16' rx='8' fill='#7c5cff'/><rect x='46' y='26' width='28' height='16' rx='8' fill='#7c5cff'/><rect x='80' y='26' width='28' height='16' rx='8' fill='#7c5cff'/></svg>",
   "params": [
-    { "key": "buttonColor", "type": "color", "label": "按钮颜色", "default": "#7c5cff" },
-    { "key": "glowIntensity", "type": "range", "min": 5, "max": 30, "step": 1, "default": 15, "unit": "px" },
-    { "key": "buttonCount", "type": "range", "min": 3, "max": 8, "step": 1, "default": 5, "unit": "个" }
+    {
+      "key": "buttonColor",
+      "type": "color",
+      "label": "按钮颜色",
+      "default": "#7c5cff"
+    },
+    {
+      "key": "glowIntensity",
+      "type": "range",
+      "min": 5,
+      "max": 30,
+      "step": 1,
+      "default": 15,
+      "unit": "px",
+      "label": "发光强度"
+    },
+    {
+      "key": "buttonCount",
+      "type": "range",
+      "min": 3,
+      "max": 8,
+      "step": 1,
+      "default": 5,
+      "unit": "个",
+      "label": "按钮数量"
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --button-color: #7c5cff;

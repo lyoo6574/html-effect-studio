@@ -1,7 +1,7 @@
 /**
  * 应用入口：状态管理 + 各模块串联。
- * 平台不存储任何用户修改：调整只发生在内存与浏览器本地，导出即生成独立副本，
- * 基础模板代码始终保持原样 —— 每个用户都在同一份基础代码上加工并带走自己的版本。
+ * 用户调整的记忆（当前模板、参数、上传图）会存入 localStorage，刷新不丢。
+ * 导出即生成独立副本，基础模板代码始终保持原样。
  */
 import { initTemplateList } from './components/template-list.js';
 import { initPreview } from './components/preview.js';
@@ -11,12 +11,44 @@ import { applyOverrides, extractMeta } from './utils/params.js';
 import { exportHTML, exportZIP } from './utils/export.js';
 import { config } from './config.js';
 
+const STORAGE_KEY = 'html-effect-studio-state';
+
 const state = {
   meta: null,     // 当前模板元数据
   code: '',       // 当前模板原始代码（只读，永不修改）
   params: {},     // 当前参数值
   images: {},     // upload 参数 key -> 图片 dataURL
+  currentFile: null, // 当前模板文件名（用于 localStorage 记忆）
 };
+
+// 保存状态到 localStorage（防抖，避免频繁写入）
+let saveTimer = null;
+function saveState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const data = {
+        currentFile: state.currentFile,
+        params: state.params,
+        images: state.images,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (e) {
+      // localStorage 满了或不可用，静默忽略
+    }
+  }, 300);
+}
+
+// 从 localStorage 恢复状态
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -50,16 +82,34 @@ async function withLoading(group, action) {
   }
 }
 
-async function loadTemplate(file) {
+async function loadTemplate(file, skipRestore) {
   const res = await fetch(`src/templates/${file}`);
   if (!res.ok) throw new Error(`模板加载失败: ${file}`);
   const code = await res.text();
   const meta = extractMeta(code);
   state.meta = meta;
   state.code = code;
+  state.currentFile = file;
   state.params = {};
   state.images = {};
-  for (const p of meta.params) state.params[p.key] = p.default;
+
+  // 从 localStorage 恢复上次调的参数和图片
+  if (!skipRestore) {
+    const saved = loadState();
+    if (saved && saved.currentFile === file) {
+      state.params = saved.params || {};
+      state.images = saved.images || {};
+      // 确保所有参数都有值（模板可能更新了新参数）
+      for (const p of meta.params) {
+        if (state.params[p.key] === undefined) state.params[p.key] = p.default;
+      }
+    }
+  }
+  // 没恢复到值的参数用默认值
+  for (const p of meta.params) {
+    if (state.params[p.key] === undefined) state.params[p.key] = p.default;
+  }
+
   renderParamPanel(state, { commit });
   updatePreview();
   const titleEl = $('#preview-title');
@@ -73,6 +123,7 @@ function commit(key, value) {
   if (value !== undefined) state.params[key] = value;
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(updatePreview, 120);
+  saveState(); // 记忆用户调整
 }
 
 function updatePreview() {
@@ -105,9 +156,16 @@ BTN_GROUPS.reset.forEach((sel) => {
       state.images = {};
       renderParamPanel(state, { commit });
       updatePreview();
+      saveState(); // 重置后也保存
     });
   });
 });
 
 initTemplateList({ loadTemplate, state });
 mountAd(document.getElementById('ad-slot'), config.adCode);
+
+// 页面加载后恢复上次使用的模板
+const saved = loadState();
+if (saved && saved.currentFile) {
+  loadTemplate(saved.currentFile).catch(() => {});
+}

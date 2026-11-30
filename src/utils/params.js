@@ -19,12 +19,20 @@ export function keyToVar(key) {
 }
 
 function cssOverrides(meta, params) {
+  // 合法 CSS 单位白名单：只有这些单位才追加到 CSS 变量值后面
+  // "个"、"颗"、"级" 等中文单位只用于显示，不写入 CSS 变量
+  const CSS_UNITS = new Set(['px', 's', 'ms', 'deg', 'rad', 'turn', '%', 'em', 'rem', 'vw', 'vh', 'vmin', 'vmax', 'ex', 'ch', 'cm', 'mm', 'in', 'pt', 'pc']);
   const decls = [];
   for (const p of meta.params) {
     if (!['range', 'color'].includes(p.type)) continue;
     const v = params[p.key];
     if (v === undefined || v === null || v === '') continue;
-    decls.push(`${keyToVar(p.key)}: ${v};`);
+    // range 参数带合法 CSS 单位时补全，避免裸数字被浏览器丢弃
+    if (p.type === 'range' && p.unit && CSS_UNITS.has(p.unit)) {
+      decls.push(`${keyToVar(p.key)}: ${v}${p.unit};`);
+    } else {
+      decls.push(`${keyToVar(p.key)}: ${v};`);
+    }
   }
   return decls.join(' ');
 }
@@ -70,8 +78,9 @@ export function applyOverrides(code, meta, params, images) {
   let out = code;
   if (css) {
     const tag = `<style id="effect-overrides">:root{${css}}</style>`;
-    if (/<head[^>]*>/i.test(out)) out = out.replace(/(<head[^>]*>)/i, `$1${tag}`);
-    else if (/<html[^>]*>/i.test(out)) out = out.replace(/(<html[^>]*>)/i, `$1<head>${tag}</head>`);
+    // 关键：插到 </head> 之前（模板所有 <style> 之后），否则同优先级下模板默认值会覆盖用户调的值
+    if (/<\/head>/i.test(out)) out = out.replace(/(<\/head>)/i, `${tag}$1`);
+    else if (/<head[^>]*>/i.test(out)) out = out.replace(/(<head[^>]*>)/i, `$1${tag}`);
     else out = tag + out;
   }
   out = textOverrides(meta, params, out);

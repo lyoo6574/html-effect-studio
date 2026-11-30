@@ -4,19 +4,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>数据仪表盘</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "数据仪表盘",
   "category": "商务",
   "description": "动态数据卡片配进度条与数字滚动，刷新速度与数字颜色可调",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='8' y='10' width='50' height='22' rx='4' fill='#1f2a44'/><rect x='62' y='10' width='50' height='22' rx='4' fill='#1f2a44'/><rect x='8' y='38' width='50' height='22' rx='4' fill='#1f2a44'/><rect x='62' y='38' width='50' height='22' rx='4' fill='#1f2a44'/><text x='18' y='26' font-size='10' fill='#00d2ff' font-family='sans-serif'>842</text><text x='72' y='26' font-size='10' fill='#00d2ff' font-family='sans-serif'>63%</text></svg>",
   "params": [
-    { "key": "numberColor", "type": "color", "label": "数字颜色", "default": "#00d2ff" },
-    { "key": "refreshSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 3, "unit": "档" },
-    { "key": "titleText", "type": "text", "label": "标题文字", "default": "实时数据" }
+    {
+      "key": "numberColor",
+      "type": "color",
+      "label": "数字颜色",
+      "default": "#00d2ff"
+    },
+    {
+      "key": "refreshSpeed",
+      "type": "range",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "default": 3,
+      "unit": "档",
+      "label": "刷新速度"
+    },
+    {
+      "key": "titleText",
+      "type": "text",
+      "label": "标题文字",
+      "default": "实时数据"
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --number-color: #00d2ff;

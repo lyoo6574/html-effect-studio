@@ -4,19 +4,40 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>3D立方体</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "3D立方体",
   "category": "3D",
   "description": "CSS 3D 旋转立方体，六个面色彩递进，转速与立方体大小可调",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><polygon points='38,16 72,16 86,30 52,30' fill='#7c4dff'/><polygon points='38,16 38,52 52,66 52,30' fill='#5f27cd'/><polygon points='52,30 86,30 86,66 52,66' fill='#9d7bff'/></svg>",
   "params": [
-    { "key": "spinSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 4, "unit": "档" },
-    { "key": "faceColor", "type": "color", "label": "面颜色", "default": "#5f27cd" },
-    { "key": "cubeSize", "type": "range", "min": 100, "max": 300, "step": 10, "default": 200, "unit": "px" }
+    {
+      "key": "spinSpeed",
+      "type": "range",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "default": 4,
+      "unit": "档",
+      "label": "旋转速度"
+    },
+    {
+      "key": "faceColor",
+      "type": "color",
+      "label": "面颜色",
+      "default": "#5f27cd"
+    },
+    {
+      "key": "cubeSize",
+      "type": "range",
+      "min": 100,
+      "max": 300,
+      "step": 10,
+      "default": 200,
+      "unit": "px",
+      "label": "立方体大小"
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --spin-speed: 4;

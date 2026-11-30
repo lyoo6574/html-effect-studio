@@ -4,20 +4,46 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>3D照片墙</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "3D照片墙",
   "category": "3D",
   "description": "3D 圆柱照片墙环绕旋转，支持上传照片，相框颜色、转速与张数可调",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='8' y='22' width='16' height='26' rx='2' fill='#feca57'/><rect x='30' y='18' width='16' height='30' rx='2' fill='#feca57'/><rect x='52' y='16' width='16' height='32' rx='2' fill='#feca57'/><rect x='74' y='18' width='16' height='30' rx='2' fill='#feca57'/><rect x='96' y='22' width='16' height='26' rx='2' fill='#feca57'/></svg>",
   "params": [
-    { "key": "spinSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 3, "unit": "档" },
-    { "key": "frameColor", "type": "color", "label": "相框颜色", "default": "#feca57" },
-    { "key": "photoCount", "type": "range", "min": 6, "max": 12, "step": 1, "default": 8, "unit": "张" },
-    { "key": "photo1", "type": "upload", "label": "上传照片", "default": "" }
+    {
+      "key": "spinSpeed",
+      "type": "range",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "default": 3,
+      "unit": "档",
+      "label": "旋转速度"
+    },
+    {
+      "key": "frameColor",
+      "type": "color",
+      "label": "相框颜色",
+      "default": "#feca57"
+    },
+    {
+      "key": "photoCount",
+      "type": "range",
+      "min": 6,
+      "max": 12,
+      "step": 1,
+      "default": 8,
+      "unit": "张",
+      "label": "照片数量"
+    },
+    {
+      "key": "photo1",
+      "type": "upload",
+      "label": "上传照片",
+      "default": ""
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --spin-speed: 3;

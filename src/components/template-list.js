@@ -97,7 +97,7 @@ export function initTemplateList({ loadTemplate, state }) {
     }
     for (const e of shown) {
       const card = document.createElement('div');
-      card.className = 'template-card' + (state.meta && state.code && currentFile === e.file ? ' active' : '');
+      card.className = 'template-card' + (state.currentFile === e.file ? ' active' : '');
       const thumb = document.createElement('div');
       thumb.className = 'thumb';
       thumb.innerHTML = e.meta.previewSvg || '';

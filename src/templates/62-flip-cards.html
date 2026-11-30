@@ -4,19 +4,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>翻转卡片</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "翻转卡片",
   "category": "商务",
   "description": "点击翻转卡片，正面问题背面答案，CSS 3D 翻转动画流畅",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='14' y='14' width='40' height='40' rx='6' fill='#ff9ff3'/><rect x='66' y='14' width='40' height='40' rx='6' fill='#ff9ff3' opacity='0.5'/><text x='34' y='40' font-size='16' fill='#ffffff' text-anchor='middle' font-family='sans-serif' font-weight='bold'>?</text><text x='86' y='40' font-size='16' fill='#ffffff' text-anchor='middle' font-family='sans-serif' font-weight='bold'>!</text></svg>",
   "params": [
-    { "key": "cardColor", "type": "color", "label": "卡片颜色", "default": "#ff9ff3" },
-    { "key": "flipSpeed", "type": "range", "min": 1, "max": 10, "step": 1, "default": 5, "unit": "档" },
-    { "key": "frontText", "type": "text", "label": "正面文字", "default": "点击翻转" }
+    {
+      "key": "cardColor",
+      "type": "color",
+      "label": "卡片颜色",
+      "default": "#ff9ff3"
+    },
+    {
+      "key": "flipSpeed",
+      "type": "range",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "default": 5,
+      "unit": "档",
+      "label": "翻转速度"
+    },
+    {
+      "key": "frontText",
+      "type": "text",
+      "label": "正面文字",
+      "default": "点击翻转"
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --card-color: #ff9ff3;

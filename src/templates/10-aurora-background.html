@@ -4,19 +4,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>极光背景</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "极光背景",
   "category": "背景",
   "description": "全屏深色底上，多层模糊渐变色块缓慢漂移变形，营造极光氛围",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='#07071a'/><defs><linearGradient id='a' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#00f5d4'/><stop offset='1' stop-color='#9b5de5'/></linearGradient></defs><path d='M0 32 Q28 10 56 30 T120 22 L120 68 L0 68 Z' fill='url(#a)' opacity='.85'/><path d='M0 48 Q36 26 72 46 T120 38 L120 68 L0 68 Z' fill='url(#a)' opacity='.4'/></svg>",
   "params": [
-    { "key": "colorPrimary", "type": "color", "label": "主色", "default": "#00f5d4" },
-    { "key": "colorSecondary", "type": "color", "label": "辅色", "default": "#9b5de5" },
-    { "key": "flowSpeed", "type": "range", "min": 1, "max": 10, "step": 0.5, "default": 4, "unit": "级" }
+    {
+      "key": "colorPrimary",
+      "type": "color",
+      "label": "主色",
+      "default": "#00f5d4"
+    },
+    {
+      "key": "colorSecondary",
+      "type": "color",
+      "label": "辅色",
+      "default": "#9b5de5"
+    },
+    {
+      "key": "flowSpeed",
+      "type": "range",
+      "min": 1,
+      "max": 10,
+      "step": 0.5,
+      "default": 4,
+      "unit": "级",
+      "label": "流动速度"
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --color-primary: #00f5d4;

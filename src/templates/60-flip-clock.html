@@ -4,19 +4,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>翻页时钟</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "翻页时钟",
   "category": "商务",
   "description": "翻页式倒计时时钟，CSS 3D 翻转动画，数字与背景色可调",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='18' y='16' width='30' height='36' rx='3' fill='#1a1a2e'/><rect x='54' y='16' width='30' height='36' rx='3' fill='#1a1a2e'/><text x='33' y='42' font-size='22' fill='#ff6b6b' text-anchor='middle' font-family='sans-serif' font-weight='bold'>6</text><text x='69' y='42' font-size='22' fill='#ff6b6b' text-anchor='middle' font-family='sans-serif' font-weight='bold'>0</text></svg>",
   "params": [
-    { "key": "numberColor", "type": "color", "label": "数字颜色", "default": "#ff6b6b" },
-    { "key": "bgColor", "type": "color", "label": "背景色", "default": "#1a1a2e" },
-    { "key": "countdownSeconds", "type": "range", "min": 10, "max": 120, "step": 1, "default": 60, "unit": "秒" }
+    {
+      "key": "numberColor",
+      "type": "color",
+      "label": "数字颜色",
+      "default": "#ff6b6b"
+    },
+    {
+      "key": "bgColor",
+      "type": "color",
+      "label": "背景色",
+      "default": "#1a1a2e"
+    },
+    {
+      "key": "countdownSeconds",
+      "type": "range",
+      "min": 10,
+      "max": 120,
+      "step": 1,
+      "default": 60,
+      "unit": "秒",
+      "label": "倒计时秒数"
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --number-color: #ff6b6b;

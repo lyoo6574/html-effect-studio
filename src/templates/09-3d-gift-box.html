@@ -4,19 +4,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>3D旋转礼物</title>
-<script type="application/json" class="effect-meta">
-{
+<script type="application/json" class="effect-meta">{
   "name": "3D旋转礼物",
   "category": "3D",
   "description": "CSS 3D 礼物盒持续旋转，盒身与丝带颜色、转速均可实时调节",
   "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect x='28' y='24' width='64' height='36' rx='4' fill='#06d6a0'/><rect x='56' y='24' width='8' height='36' fill='#ffd166'/><rect x='28' y='38' width='64' height='8' fill='#ffd166'/><path d='M60 24c-7-11-19-9-15-2 3 4 9 2 15 2z' fill='#ffd166'/><path d='M60 24c7-11 19-9 15-2-3 4-9 2-15 2z' fill='#ffd166'/></svg>",
   "params": [
-    { "key": "boxColor", "type": "color", "label": "盒身颜色", "default": "#06d6a0" },
-    { "key": "ribbonColor", "type": "color", "label": "丝带颜色", "default": "#ffd166" },
-    { "key": "spinSpeed", "type": "range", "min": 2, "max": 20, "step": 0.5, "default": 8, "unit": "秒/圈" }
+    {
+      "key": "boxColor",
+      "type": "color",
+      "label": "盒身颜色",
+      "default": "#06d6a0"
+    },
+    {
+      "key": "ribbonColor",
+      "type": "color",
+      "label": "丝带颜色",
+      "default": "#ffd166"
+    },
+    {
+      "key": "spinSpeed",
+      "type": "range",
+      "min": 2,
+      "max": 20,
+      "step": 0.5,
+      "default": 8,
+      "unit": "秒/圈",
+      "label": "旋转速度"
+    }
   ]
-}
-</script>
+}</script>
 <style>
 :root {
   --box-color: #06d6a0;
