@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>粒子圣诞树</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "粒子圣诞树",
+  "category": "节日",
+  "description": "上万粒子从中心爆裂般发散再缓动汇聚成一棵旋转的圣诞树，挂满彩灯金星，雪花飞舞、祝福弹幕横飞",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%230a1410'/><stop offset='1' stop-color='%23020a08'/></linearGradient></defs><rect width='120' height='68' fill='url(%23g)'/><path d='M60 6 L48 26 L54 26 L42 46 L50 46 L34 62 L86 62 L70 46 L78 46 L66 26 L72 26 Z' fill='%2300ff41' opacity='0.85'/><rect x='54' y='62' width='12' height='6' fill='%235c3d2e'/><circle cx='52' cy='20' r='1.4' fill='%23ffd700'/><circle cx='68' cy='34' r='1.4' fill='%23ff4d6d'/><circle cx='48' cy='48' r='1.4' fill='%2332c3ff'/><circle cx='74' cy='54' r='1.4' fill='%23ffb703'/><circle cx='60' cy='10' r='1.8' fill='%23ffd700'/><circle cx='18' cy='10' r='0.8' fill='%23fff' opacity='0.8'/><circle cx='102' cy='14' r='0.8' fill='%23fff' opacity='0.7'/><circle cx='38' cy='6' r='0.6' fill='%23fff' opacity='0.6'/><circle cx='92' cy='40' r='0.6' fill='%23fff' opacity='0.5'/></svg>",
+  "params": [
+    { "key": "particleCount", "type": "range", "label": "粒子数量", "min": 1000, "max": 5000, "default": 3000, "unit": "个" },
+    { "key": "treeColor", "type": "color", "label": "树身颜色", "default": "#00ff41" },
+    { "key": "blessingText", "type": "text", "label": "祝福语", "default": "圣诞快乐 平安喜乐" }
+  ]
+}
+</script>
+<style>
+:root {
+  --particle-count: 3000;
+  --tree-color: #00ff41;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: radial-gradient(ellipse at 50% 70%, #0e2418 0%, #061410 50%, #02080a 100%);
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+.main-blessing {
+  position: fixed;
+  bottom: 6%;
+  left: 0; right: 0;
+  text-align: center;
+  z-index: 3;
+  pointer-events: none;
+  font-size: clamp(18px, 3.4vw, 30px);
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  color: #fff;
+  text-shadow: 0 0 12px rgba(0, 255, 65, 0.55), 0 0 28px rgba(255, 215, 0, 0.35);
+}
+.danmaku {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.danmaku .line {
+  position: absolute;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 0 8px rgba(255,255,255,0.5), 0 0 16px rgba(255,215,0,0.3);
+  padding: 3px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.28);
+  animation: scrollLeft linear infinite;
+  will-change: transform;
+}
+@keyframes scrollLeft {
+  from { transform: translateX(100vw); }
+  to   { transform: translateX(-110%); }
+}
+.vignette {
+  position: fixed; inset: 0; z-index: 4; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(2,8,6,0.5) 100%);
+}
+@media (prefers-reduced-motion: reduce) { .danmaku .line { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="danmaku" id="danmaku" aria-hidden="true"></div>
+<div class="main-blessing"><span data-text="blessingText">圣诞快乐 平安喜乐</span></div>
+<div class="vignette" aria-hidden="true"></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, cx = 0, cy = 0, scale = 1;
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx = W / 2;
+    cy = H * 0.62;
+    scale = Math.min(W * 0.32, H * 0.28);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var particleCount = Math.max(1000, Math.min(5000, parseInt(cssVar('--particle-count'), 10) || 3000));
+  var treeColorHex = cssVar('--tree-color') || '#00ff41';
+
+  function hexToRgb(hex) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
+    var num = parseInt(hex, 16);
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  }
+  var treeRGB = hexToRgb(treeColorHex);
+  // 叶子粒子颜色围绕 treeColor 抖动（保持绿色调：r/b 偏低，g 偏高）
+  function leafColor() {
+    var r = Math.floor(treeRGB.r * (0.2 + Math.random() * 0.8));
+    var g = Math.floor(treeRGB.g * (0.5 + Math.random() * 0.5));
+    var b = Math.floor(treeRGB.b * (0.2 + Math.random() * 0.8));
+    return { r: r, g: g, b: b };
+  }
+
+  // 树形几何（忠实还原原版算法）
+  var LAYERS = 12;
+  var TREE_HEIGHT = 1.8;
+  var BASE_RADIUS = 1.0;
+  var TRUNK_HEIGHT = 0.35;
+  var TRUNK_RADIUS = 0.18;
+
+  // 半径公式：r = baseRadius*(1-t) + 0.45*sin(3.5*(1-t)) + 0.25*sin(8*t)
+  function treeRadius(t) {
+    return BASE_RADIUS * (1 - t) + 0.45 * Math.sin(3.5 * (1 - t)) + 0.25 * Math.sin(8 * t);
+  }
+
+  function rand(min, max) { return min + Math.random() * (max - min); }
+
+  // 粒子数量配比（原版：5400 叶 / 400 装饰 / 320 星 / 1200 干）
+  var leafCount = particleCount;
+  var decoCount = Math.max(40, Math.round(particleCount * 400 / 5400));
+  var starCount = Math.max(20, Math.round(particleCount * 320 / 5400));
+  var trunkCount = Math.max(80, Math.round(particleCount * 1200 / 5400));
+
+  var DECO_COLORS = ['#ff4d6d', '#ffb703', '#32c3ff', '#8ce99a', '#b197fc', '#ffaad4'];
+  var STAR_COLOR = '#ffd700';
+  var TRUNK_RGB = { r: 92, g: 61, b: 46 }; // rgb(0.36, 0.24, 0.18)
+
+  function makeParticle(type) {
+    var tx = 0, ty = 0, tz = 0;
+    if (type === 'leaf') {
+      var layer = Math.floor(Math.random() * LAYERS);
+      var t = layer / (LAYERS - 1);
+      ty = t * TREE_HEIGHT;
+      var r = treeRadius(t) * rand(0.6, 1.0);
+      var a = Math.random() * Math.PI * 2;
+      tx = Math.cos(a) * r;
+      tz = Math.sin(a) * r;
+    } else if (type === 'deco') {
+      var layer2 = Math.floor(Math.random() * LAYERS);
+      var t2 = layer2 / (LAYERS - 1);
+      ty = t2 * TREE_HEIGHT;
+      var r2 = treeRadius(t2) * 1.02; // 装饰贴在叶子外侧
+      var a2 = Math.random() * Math.PI * 2;
+      tx = Math.cos(a2) * r2;
+      tz = Math.sin(a2) * r2;
+    } else if (type === 'star') {
+      // 顶部金星环：r = 0.75 + 0.25*cos(5*angle)
+      ty = TREE_HEIGHT + 0.15;
+      var sa = Math.random() * Math.PI * 2;
+      var sr = (0.75 + 0.25 * Math.cos(5 * sa)) * 0.3;
+      tx = Math.cos(sa) * sr;
+      tz = Math.sin(sa) * sr;
+    } else { // trunk
+      ty = rand(-TRUNK_HEIGHT, 0);
+      var ta = Math.random() * Math.PI * 2;
+      var tr = TRUNK_RADIUS * rand(0.4, 1.0);
+      tx = Math.cos(ta) * tr;
+      tz = Math.sin(ta) * tr;
+    }
+    // 发散阶段终点：球面随机点
+    var dtheta = Math.random() * Math.PI * 2;
+    var dphi = Math.acos(2 * Math.random() - 1);
+    var dr = rand(1.5, 3.0);
+    return {
+      type: type,
+      tx: tx, ty: ty, tz: tz,
+      dx: dr * Math.sin(dphi) * Math.cos(dtheta),
+      dy: dr * Math.cos(dphi),
+      dz: dr * Math.sin(dphi) * Math.sin(dtheta),
+      x: 0, y: 0, z: 0,
+      size: type === 'leaf' ? rand(0.9, 1.6) :
+            type === 'deco' ? rand(1.5, 2.4) :
+            type === 'star' ? rand(2.0, 3.0) :
+            rand(1.0, 1.6),
+      color: type === 'leaf' ? leafColor() :
+             type === 'deco' ? DECO_COLORS[Math.floor(Math.random() * DECO_COLORS.length)] :
+             type === 'star' ? STAR_COLOR :
+             TRUNK_RGB,
+      phase: Math.random() * Math.PI * 2
+    };
+  }
+
+  var particles = [];
+  var i;
+  for (i = 0; i < leafCount; i++) particles.push(makeParticle('leaf'));
+  for (i = 0; i < decoCount; i++) particles.push(makeParticle('deco'));
+  for (i = 0; i < starCount; i++) particles.push(makeParticle('star'));
+  for (i = 0; i < trunkCount; i++) particles.push(makeParticle('trunk'));
+
+  // 雪花
+  var SNOW_COUNT = 200;
+  var snow = [];
+  for (i = 0; i < SNOW_COUNT; i++) {
+    snow.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: rand(0.8, 2.4),
+      vy: rand(0.4, 1.2),
+      drift: rand(0.3, 1.2),
+      phase: Math.random() * Math.PI * 2,
+      alpha: rand(0.5, 1.0)
+    });
+  }
+
+  // 缓动
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // 动画时序：发散 3.5s → 汇聚 3s → 旋转
+  var PHASE1 = 3500, PHASE2 = 3000;
+  var startTime = performance.now();
+  var lastTime = startTime;
+  var treeRotation = 0;
+
+  function frame(now) {
+    var dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    var elapsed = now - startTime;
+
+    var phase, pp;
+    if (elapsed < PHASE1) {
+      phase = 1;
+      pp = easeOutCubic(elapsed / PHASE1);
+    } else if (elapsed < PHASE1 + PHASE2) {
+      phase = 2;
+      pp = easeInOutCubic((elapsed - PHASE1) / PHASE2);
+    } else {
+      phase = 3;
+      pp = 1;
+    }
+
+    treeRotation += dt * 0.25; // 缓慢自转
+
+    // 拖尾清屏
+    ctx.fillStyle = 'rgba(2, 8, 10, 0.35)';
+    ctx.fillRect(0, 0, W, H);
+
+    // 雪花（lighter 模式叠加光晕）
+    ctx.globalCompositeOperation = 'lighter';
+    for (i = 0; i < snow.length; i++) {
+      var s = snow[i];
+      s.y += s.vy * dt * 60;
+      s.x += Math.sin(now * 0.001 + s.phase) * s.drift * dt * 30;
+      if (s.y > H + 10) { s.y = -10; s.x = Math.random() * W; }
+      // 光晕
+      ctx.globalAlpha = s.alpha * 0.22;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = s.alpha;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 粒子：先更新坐标，再做 Y 轴旋转 + 伪3D投影
+    var cosR = Math.cos(treeRotation), sinR = Math.sin(treeRotation);
+    for (i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      if (phase === 1) {
+        // 中心 → 发散点
+        p.x = p.dx * pp;
+        p.y = p.dy * pp;
+        p.z = p.dz * pp;
+      } else {
+        // 发散点 → 目标点（phase 3 时 pp=1，停留在目标）
+        var tt = phase === 2 ? pp : 1;
+        p.x = lerp(p.dx, p.tx, tt);
+        p.y = lerp(p.dy, p.ty, tt);
+        p.z = lerp(p.dz, p.tz, tt);
+      }
+
+      // Y 轴旋转
+      var x2 = p.x * cosR + p.z * sinR;
+      var z2 = -p.x * sinR + p.z * cosR;
+      // 伪3D：远处(z大)缩小
+      var persp = 1 / (1 + z2 * 0.15);
+      var sxp = cx + x2 * scale * persp;
+      var syp = cy - p.y * scale * persp;
+      var sz = p.size * persp;
+
+      // 装饰/星星闪烁
+      var twinkle = 1;
+      if (p.type === 'deco' || p.type === 'star') {
+        twinkle = 0.55 + 0.45 * Math.sin(now * 0.003 + p.phase);
+      }
+
+      if (p.type === 'star') {
+        // 五瓣花形：r = 0.75 + 0.25*cos(5*angle)
+        ctx.save();
+        ctx.translate(sxp, syp);
+        ctx.globalAlpha = twinkle * 0.95;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        for (var k = 0; k <= 24; k++) {
+          var ang = (k / 24) * Math.PI * 2;
+          var rr = (0.75 + 0.25 * Math.cos(5 * ang)) * sz * 1.4;
+          var px = Math.cos(ang) * rr;
+          var py = Math.sin(ang) * rr;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        // 星星光晕
+        ctx.globalAlpha = twinkle * 0.35;
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        var col;
+        if (typeof p.color === 'string') col = p.color;
+        else col = 'rgb(' + p.color.r + ',' + p.color.g + ',' + p.color.b + ')';
+        ctx.fillStyle = col;
+        ctx.globalAlpha = twinkle * (p.type === 'leaf' ? 0.7 : 0.9);
+        ctx.beginPath();
+        ctx.arc(sxp, syp, sz, 0, Math.PI * 2);
+        ctx.fill();
+        // 装饰光晕
+        if (p.type === 'deco') {
+          ctx.globalAlpha = twinkle * 0.3;
+          ctx.beginPath();
+          ctx.arc(sxp, syp, sz * 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+
+    requestAnimationFrame(frame);
+  }
+
+  // 祝福弹幕：12 条从右向左滚动
+  var danmakuEl = document.getElementById('danmaku');
+  var blessingSpan = document.querySelector('[data-text="blessingText"]');
+  var blessingText = blessingSpan ? blessingSpan.textContent : '圣诞快乐 平安喜乐';
+  var blessings = [
+    blessingText,
+    'Merry Christmas',
+    '愿圣诞的祝福常伴左右',
+    '雪花飘飘 鹿铃敲敲',
+    'Joy to the World',
+    '愿新年充满希望与光明',
+    '圣诞老人送福来',
+    'Wishing you peace and joy',
+    '铃儿响叮当',
+    'May your days be merry',
+    '寒冬暖阳 岁岁平安',
+    'Holiday magic in the air'
+  ];
+  for (i = 0; i < blessings.length; i++) {
+    var line = document.createElement('div');
+    line.className = 'line';
+    line.textContent = blessings[i];
+    line.style.top = (4 + (i * 37) % 88) + '%';
+    var dur = 12 + (i % 5) * 2.4;
+    line.style.animationDuration = dur + 's';
+    line.style.animationDelay = (-(i * dur / blessings.length)) + 's';
+    danmakuEl.appendChild(line);
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

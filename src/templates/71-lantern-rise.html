@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>孔明灯许愿</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "孔明灯许愿",
+  "category": "浪漫",
+  "description": "深蓝夜空背景星星闪烁，橙黄色发光孔明灯从底部缓慢升起带轻微摆动，越升越高越来越小形成透视效果，灯身可显示祝福语，升到顶部渐渐消失，背景偶尔有流星划过，点击屏幕在该位置放出一盏孔明灯",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='bg' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%230a1f3d'/><stop offset='1' stop-color='%23000510'/></linearGradient><radialGradient id='glow' cx='.5' cy='.55' r='.5'><stop offset='0' stop-color='%23ff9c00' stop-opacity='.85'/><stop offset='1' stop-color='%23ff9c00' stop-opacity='0'/></radialGradient></defs><rect width='120' height='68' fill='url(%23bg)'/><circle cx='12' cy='10' r='.8' fill='%23fff' opacity='.7'/><circle cx='100' cy='14' r='.7' fill='%23fff' opacity='.6'/><circle cx='58' cy='6' r='.8' fill='%23fff' opacity='.8'/><circle cx='86' cy='22' r='.6' fill='%23fff' opacity='.5'/><g transform='translate(22 16)'><ellipse cx='0' cy='0' rx='16' ry='20' fill='url(%23glow)'/><path d='M-7 -6 L7 -6 L8 8 L-8 8 Z' fill='%23ffb340' stroke='%23ff9c00' stroke-width='.8' opacity='.95'/><rect x='-9' y='8' width='18' height='2' fill='%23d96b00'/></g><g transform='translate(68 28) scale(.7)'><ellipse cx='0' cy='0' rx='16' ry='20' fill='url(%23glow)'/><path d='M-7 -6 L7 -6 L8 8 L-8 8 Z' fill='%23ffb340' stroke='%23ff9c00' stroke-width='.8' opacity='.9'/></g><g transform='translate(96 8) scale(.5)'><ellipse cx='0' cy='0' rx='16' ry='20' fill='url(%23glow)'/><path d='M-7 -6 L7 -6 L8 8 L-8 8 Z' fill='%23ffb340' stroke='%23ff9c00' stroke-width='.8' opacity='.85'/></g></svg>",
+  "params": [
+    { "key": "lanternCount", "type": "range", "label": "孔明灯数量", "min": 3, "max": 20, "default": 8 },
+    { "key": "lightColor", "type": "color", "label": "灯光颜色", "default": "#ff9c00" },
+    { "key": "wishText", "type": "text", "label": "祝福语", "default": "心想事成" }
+  ]
+}
+</script>
+<style>
+:root {
+  --lantern-count: 8;
+  --light-color: #ff9c00;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: linear-gradient(180deg, #0a1f3d 0%, #050d22 55%, #000510 100%);
+  color: #fff;
+  touch-action: none;
+}
+#stars {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.star {
+  position: absolute;
+  background: #fff;
+  border-radius: 50%;
+  animation: twinkle 3s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.3); }
+}
+#meteorCanvas {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,2,12,0.6) 100%);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  cursor: pointer;
+}
+.lantern {
+  position: absolute;
+  width: 60px;
+  height: 90px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform-origin: center bottom;
+}
+.lantern .glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 180px;
+  height: 180px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--light-color) 0%, transparent 65%);
+  opacity: 0.55;
+  pointer-events: none;
+  filter: blur(2px);
+}
+.lantern .body {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 64px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.5) 0%,
+    var(--light-color) 30%,
+    #ff7a00 75%,
+    #d96b00 100%);
+  border-radius: 8px 8px 14px 14px / 6px 6px 22px 22px;
+  border: 1px solid rgba(255,200,120,0.6);
+  box-shadow:
+    0 0 22px var(--light-color),
+    0 0 40px rgba(255,156,0,0.5),
+    inset 0 -8px 14px rgba(217,107,0,0.4),
+    inset 0 4px 10px rgba(255,255,255,0.4);
+}
+.lantern .body::before {
+  /* 顶部开口 */
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 5px;
+  background: rgba(0,0,0,0.45);
+  border-radius: 50%;
+}
+.lantern .body::after {
+  /* 底部燃料 */
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 6px;
+  background: linear-gradient(180deg, #8a3a00, #4a1f00);
+  border-radius: 2px;
+  box-shadow: 0 0 12px rgba(255,156,0,0.7);
+}
+.lantern .frame-top,
+.lantern .frame-bottom {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 52px;
+  height: 2px;
+  background: rgba(120,60,0,0.6);
+}
+.lantern .frame-top { top: calc(50% - 32px); width: 26px; }
+.lantern .frame-bottom { top: calc(50% + 30px); }
+.lantern .wish {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #4a1f00;
+  letter-spacing: 1px;
+  text-shadow: 0 0 4px rgba(255,255,255,0.6);
+  font-family: "STKaiti", "KaiTi", "PingFang SC", serif;
+  z-index: 2;
+  padding: 0 4px;
+  word-break: break-all;
+  line-height: 1.1;
+}
+.title {
+  position: fixed;
+  left: 50%;
+  top: 22px;
+  transform: translateX(-50%);
+  z-index: 5;
+  text-align: center;
+  pointer-events: none;
+}
+.title .t {
+  font-size: clamp(18px, 5vw, 26px);
+  font-weight: 800;
+  letter-spacing: 6px;
+  color: var(--light-color);
+  text-shadow: 0 0 14px var(--light-color), 0 2px 0 rgba(0,0,0,0.4);
+}
+.title .s {
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: 8px;
+  color: rgba(255,255,255,0.4);
+}
+#hint {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 5;
+  background: rgba(0,0,0,0.5);
+  border: 1px solid rgba(255,156,0,0.4);
+  border-radius: 999px;
+  padding: 9px 20px;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: rgba(255,200,120,0.85);
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: hintPulse 2.6s ease-in-out infinite;
+}
+@keyframes hintPulse {
+  0%, 100% { opacity: 0.55; transform: translateX(-50%) translateY(0); }
+  50% { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+}
+</style>
+</head>
+<body>
+<div id="stars" aria-hidden="true"></div>
+<canvas id="meteorCanvas"></canvas>
+<div id="stage"></div>
+<div class="vignette" aria-hidden="true"></div>
+<div class="title">
+  <div class="t">孔明灯许愿</div>
+  <div class="s">WISH LANTERN</div>
+</div>
+<div id="hint">点击屏幕放飞孔明灯</div>
+<span data-text="wishText" style="display:none">心想事成</span>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+
+  var COUNT = Math.max(3, Math.min(20, parseInt(cssVar('--lantern-count'), 10) || 8));
+  var LIGHT = cssVar('--light-color') || '#ff9c00';
+
+  // 设置 CSS 变量到根，使 .lantern 的 var(--light-color) 生效
+  root.style.setProperty('--light-color', LIGHT);
+
+  var wishSpan = document.querySelector('[data-text="wishText"]');
+  var wishText = wishSpan ? wishSpan.textContent.trim() : '';
+  if (!wishText) wishText = '心想事成';
+  // 支持多条祝福语 \n 分隔
+  var wishes = wishText.replace(/\\n/g, '\n').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!wishes.length) wishes = ['心想事成'];
+
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  // 星星
+  var starsLayer = document.getElementById('stars');
+  function buildStars() {
+    starsLayer.innerHTML = '';
+    var n = Math.min(100, Math.floor(window.innerWidth * window.innerHeight / 9000));
+    for (var i = 0; i < n; i++) {
+      var s = document.createElement('div');
+      s.className = 'star';
+      var sz = rand(1, 2.8);
+      s.style.width = sz + 'px';
+      s.style.height = sz + 'px';
+      s.style.left = rand(0, 100) + '%';
+      s.style.top = rand(0, 70) + '%';
+      s.style.opacity = rand(0.3, 0.95);
+      s.style.animationDelay = rand(0, 3) + 's';
+      s.style.animationDuration = rand(2, 5) + 's';
+      starsLayer.appendChild(s);
+    }
+  }
+  buildStars();
+
+  // 流星 canvas
+  var canvas = document.getElementById('meteorCanvas');
+  var ctx = canvas.getContext('2d');
+  var DPR = Math.min(2, window.devicePixelRatio || 1);
+  var W = window.innerWidth, H = window.innerHeight;
+  function resizeCanvas() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resizeCanvas();
+
+  var meteors = [];
+  function spawnMeteor() {
+    var startX = rand(W * 0.3, W * 1.1);
+    var startY = rand(-20, H * 0.3);
+    var angle = Math.PI * 0.75 + rand(-0.15, 0.15); // 朝左下
+    var sp = rand(8, 14);
+    meteors.push({
+      x: startX, y: startY,
+      vx: Math.cos(angle) * sp,
+      vy: Math.sin(angle) * sp,
+      len: rand(80, 160),
+      life: 1,
+      decay: rand(0.008, 0.016)
+    });
+  }
+  function scheduleMeteor() {
+    if (Math.random() < 0.5) spawnMeteor();
+    setTimeout(scheduleMeteor, rand(3000, 8000));
+  }
+  setTimeout(scheduleMeteor, 2000);
+
+  // 孔明灯
+  var stage = document.getElementById('stage');
+  var lanterns = [];
+
+  function createLantern(opts) {
+    opts = opts || {};
+    var el = document.createElement('div');
+    el.className = 'lantern';
+    var wish = opts.wish || pick(wishes);
+    el.innerHTML =
+      '<div class="glow"></div>' +
+      '<div class="frame-top"></div>' +
+      '<div class="body"></div>' +
+      '<div class="wish">' + wish + '</div>' +
+      '<div class="frame-bottom"></div>';
+    var startX = opts.x != null ? opts.x : rand(W * 0.1, W * 0.9);
+    var startY = opts.y != null ? opts.y : H + 60;
+    var scale = opts.scale != null ? opts.scale : rand(0.7, 1.1);
+    el.style.left = (startX - 30) + 'px';
+    el.style.top = (startY - 45) + 'px';
+    stage.appendChild(el);
+    var lan = {
+      el: el,
+      x: startX,
+      y: startY,
+      baseX: startX,
+      spd: rand(0.35, 0.65),
+      swing: rand(15, 40),
+      swingSpd: rand(0.012, 0.025),
+      phase: rand(0, Math.PI * 2),
+      rotSpd: rand(-0.3, 0.3),
+      rot: 0,
+      scale: scale,
+      startY: startY,
+      // 透视：上升距离决定缩小
+      riseDist: 0
+    };
+    lanterns.push(lan);
+  }
+
+  function tick() {
+    // 流星渲染
+    ctx.clearRect(0, 0, W, H);
+    for (var i = meteors.length - 1; i >= 0; i--) {
+      var m = meteors[i];
+      m.x += m.vx;
+      m.y += m.vy;
+      m.life -= m.decay;
+      if (m.life <= 0 || m.x < -100 || m.y > H + 100) {
+        meteors.splice(i, 1);
+        continue;
+      }
+      // 画拖尾
+      var tailX = m.x - m.vx * (m.len / 10);
+      var tailY = m.y - m.vy * (m.len / 10);
+      var grad = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
+      grad.addColorStop(0, 'rgba(255,255,255,' + m.life + ')');
+      grad.addColorStop(0.5, 'rgba(180,220,255,' + (m.life * 0.5) + ')');
+      grad.addColorStop(1, 'rgba(180,220,255,0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(tailX, tailY);
+      ctx.stroke();
+      // 头部光点
+      ctx.globalAlpha = m.life;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // 孔明灯更新
+    for (var j = lanterns.length - 1; j >= 0; j--) {
+      var l = lanterns[j];
+      l.y -= l.spd;
+      l.riseDist += l.spd;
+      l.phase += l.swingSpd;
+      l.rot += l.rotSpd;
+      // 越升越缩小（透视）
+      var scaleNow = Math.max(0.15, l.scale - l.riseDist * 0.0008);
+      var sx = l.baseX + Math.sin(l.phase) * l.swing;
+      // 透明度：顶部 1/3 区域渐隐
+      var fadeStart = H * 0.25;
+      var opacity = 1;
+      if (l.y < fadeStart) {
+        opacity = Math.max(0, (l.y / fadeStart));
+      }
+      l.el.style.left = (sx - 30 * scaleNow) + 'px';
+      l.el.style.top = (l.y - 45 * scaleNow) + 'px';
+      l.el.style.transform = 'scale(' + scaleNow + ') rotate(' + l.rot + 'deg)';
+      l.el.style.opacity = opacity;
+      if (opacity <= 0.02 || l.y < -120) {
+        if (l.el.parentNode) l.el.remove();
+        lanterns.splice(j, 1);
+      }
+    }
+
+    // 维持最小数量（点击放出的不算）
+    if (lanterns.length < COUNT && Math.random() < 0.04) {
+      createLantern();
+    }
+
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // 起手铺几盏
+  for (var s = 0; s < COUNT; s++) {
+    setTimeout(function () {
+      createLantern({ y: rand(H * 0.4, H + 40) });
+    }, s * 600);
+  }
+
+  // 点击放灯
+  function getXY(e) {
+    if (e.touches && e.touches[0]) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    if (e.changedTouches && e.changedTouches[0]) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+  function onTap(x, y) {
+    createLantern({
+      x: x,
+      y: y != null ? y : H - 80,
+      scale: 1.0,
+      wish: pick(wishes)
+    });
+  }
+  stage.addEventListener('click', function (e) {
+    var p = getXY(e);
+    onTap(p.x, p.y);
+  });
+  stage.addEventListener('touchstart', function (e) {
+    var p = getXY(e);
+    onTap(p.x, p.y);
+  }, { passive: true });
+
+  window.addEventListener('resize', function () {
+    resizeCanvas();
+    buildStars();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>满屏祝福弹幕墙</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "祝福弹幕墙",
+  "category": "互动",
+  "description": "深蓝到黑的星空渐变背景，大量祝福语以圆角半透明彩色边框卡片从右向左多行多速滚动，点击屏幕从触摸位置发出一条新祝福，预设50条热门祝福语随机抽取",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='bg' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%230b1733'/><stop offset='1' stop-color='%23000410'/></linearGradient></defs><rect width='120' height='68' fill='url(%23bg)'/><circle cx='18' cy='10' r='.8' fill='%23fff' opacity='.8'/><circle cx='72' cy='16' r='.7' fill='%23fff' opacity='.6'/><circle cx='102' cy='8' r='.8' fill='%23fff' opacity='.7'/><g><rect x='4' y='14' width='62' height='12' rx='6' fill='%23ffd700' opacity='.18'/><rect x='4' y='14' width='62' height='12' rx='6' fill='none' stroke='%23ffd700' stroke-width='.6' opacity='.55'/><text x='35' y='22' font-size='6.5' fill='%23fff3b0' text-anchor='middle' font-family='PingFang SC'>新年快乐</text></g><g><rect x='40' y='30' width='52' height='11' rx='5.5' fill='%23ff6b6b' opacity='.16'/><rect x='40' y='30' width='52' height='11' rx='5.5' fill='none' stroke='%23ff6b6b' stroke-width='.6' opacity='.5'/><text x='66' y='38' font-size='6' fill='%23ffd6d6' text-anchor='middle' font-family='PingFang SC'>万事如意</text></g><g><rect x='14' y='46' width='46' height='10' rx='5' fill='%234ecdc4' opacity='.16'/><rect x='14' y='46' width='46' height='10' rx='5' fill='none' stroke='%234ecdc4' stroke-width='.6' opacity='.5'/><text x='37' y='53' font-size='5.5' fill='%23b8f0ec' text-anchor='middle' font-family='PingFang SC'>心想事成</text></g></svg>",
+  "params": [
+    { "key": "danmakuSpeed", "type": "range", "label": "弹幕速度", "min": 3, "max": 15, "default": 6 },
+    { "key": "danmakuDensity", "type": "range", "label": "弹幕密度", "min": 10, "max": 40, "default": 20 },
+    { "key": "mainColor", "type": "color", "label": "主色调", "default": "#ffd700" }
+  ]
+}
+</script>
+<style>
+:root {
+  --danmaku-speed: 6;
+  --danmaku-density: 20;
+  --main-color: #ffd700;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: linear-gradient(180deg, #0b1733 0%, #050a1f 55%, #000410 100%);
+  color: #fff;
+  touch-action: none;
+}
+#stars {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.star {
+  position: absolute;
+  background: #fff;
+  border-radius: 50%;
+  animation: twinkle 3s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,2,12,0.55) 100%);
+}
+#track {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+.card {
+  position: absolute;
+  white-space: nowrap;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: #fff;
+  border: 1px solid;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.4), inset 0 0 10px rgba(255,255,255,0.05);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  will-change: transform;
+  user-select: none;
+}
+.card.lg { font-size: 19px; padding: 10px 22px; font-weight: 700; }
+.card.sm { font-size: 12px; padding: 6px 13px; font-weight: 500; }
+.card.mine {
+  border-width: 2px;
+  box-shadow: 0 0 24px currentColor, 0 4px 18px rgba(0,0,0,0.4);
+}
+.card.mine::before {
+  content: '✨';
+  margin-right: 6px;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+.title {
+  position: fixed;
+  left: 50%;
+  top: 22px;
+  transform: translateX(-50%);
+  z-index: 3;
+  text-align: center;
+  pointer-events: none;
+}
+.title .t {
+  font-size: clamp(18px, 5vw, 28px);
+  font-weight: 800;
+  letter-spacing: 6px;
+  color: var(--main-color);
+  text-shadow: 0 0 14px var(--main-color), 0 2px 0 rgba(0,0,0,0.4);
+}
+.title .s {
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: 8px;
+  color: rgba(255,255,255,0.4);
+}
+#hint {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 3;
+  background: rgba(0,0,0,0.5);
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 999px;
+  padding: 10px 22px;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: rgba(255,255,255,0.7);
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: hintPulse 2.4s ease-in-out infinite;
+}
+@keyframes hintPulse {
+  0%, 100% { opacity: 0.55; transform: translateX(-50%) translateY(0); }
+  50% { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+}
+</style>
+</head>
+<body>
+<div id="stars" aria-hidden="true"></div>
+<div id="track"></div>
+<div class="vignette" aria-hidden="true"></div>
+<div class="title">
+  <div class="t">祝福满屏</div>
+  <div class="s">BLESSING WALL</div>
+</div>
+<div id="hint">点击屏幕发送祝福</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+
+  var SPEED = Math.max(3, Math.min(15, parseFloat(cssVar('--danmaku-speed')) || 6));
+  var DENSITY = Math.max(10, Math.min(40, parseInt(cssVar('--danmaku-density'), 10) || 20));
+  var MAIN = cssVar('--main-color') || '#ffd700';
+
+  // 50 条预设祝福语
+  var BLESSINGS = [
+    '新年快乐', '万事如意', '心想事成', '身体健康', '财源广进',
+    '阖家幸福', '吉祥如意', '岁岁平安', '大吉大利', '前程似锦',
+    '事业有成', '步步高升', '富贵吉祥', '幸福美满', '笑口常开',
+    '青春永驻', '爱情甜蜜', '学业有成', '梦想成真', '一帆风顺',
+    '出入平安', '财源滚滚', '福气满满', '福星高照', '鸿运当头',
+    '年年有余', '招财进宝', '金玉满堂', '花开富贵', '龙马精神',
+    '马到成功', '鹏程万里', '前途无量', '春风得意', '前程似锦',
+    '生活美满', '工作顺利', '家庭和睦', '健康长寿', '百病不侵',
+    '好运连连', '喜事连连', '万事顺心', '万事顺意', '吉星高照',
+    '五福临门', '十全十美', '美好未来', '光明前途', '幸福安康'
+  ];
+
+  // 多色调色板（基于主色调衍生 + 互补色）
+  var PALETTE = [
+    MAIN,
+    '#ff6b6b', '#4ecdc4', '#a78bfa', '#fbbf24',
+    '#34d399', '#f472b6', '#60a5fa', '#fb923c', MAIN
+  ];
+
+  function hexToRgb(hex) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex.split('').map(function (c) { return c + c; }).join('');
+    return { r: parseInt(hex.slice(0, 2), 16), g: parseInt(hex.slice(2, 4), 16), b: parseInt(hex.slice(4, 6), 16) };
+  }
+  function rgba(hex, a) {
+    var c = hexToRgb(hex);
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
+  }
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  // 生成星星
+  var starsLayer = document.getElementById('stars');
+  function buildStars() {
+    starsLayer.innerHTML = '';
+    var n = Math.min(80, Math.floor(window.innerWidth * window.innerHeight / 12000));
+    for (var i = 0; i < n; i++) {
+      var s = document.createElement('div');
+      s.className = 'star';
+      var sz = rand(1, 2.5);
+      s.style.width = sz + 'px';
+      s.style.height = sz + 'px';
+      s.style.left = rand(0, 100) + '%';
+      s.style.top = rand(0, 100) + '%';
+      s.style.opacity = rand(0.3, 0.9);
+      s.style.animationDelay = rand(0, 3) + 's';
+      s.style.animationDuration = rand(2, 5) + 's';
+      starsLayer.appendChild(s);
+    }
+  }
+  buildStars();
+
+  var track = document.getElementById('track');
+  var W = window.innerWidth;
+  var H = window.innerHeight;
+  var lanes = Math.max(8, Math.floor(H / 50));
+  var laneH = H / lanes;
+  var cards = [];
+
+  function spawn(opts) {
+    opts = opts || {};
+    var phrase = opts.text || pick(BLESSINGS);
+    var color = opts.color || pick(PALETTE);
+    var lane = opts.lane != null ? opts.lane : Math.floor(Math.random() * lanes);
+    var top = lane * laneH + rand(2, Math.max(2, laneH - 32));
+    if (top > H - 36) top = H - 36;
+    var sizeRoll = Math.random();
+    var cls = sizeRoll < 0.18 ? 'lg' : (sizeRoll < 0.5 ? '' : 'sm');
+    var el = document.createElement('div');
+    el.className = 'card ' + cls + (opts.mine ? ' mine' : '');
+    el.textContent = phrase;
+    el.style.color = color;
+    el.style.background = rgba(color, rand(0.14, 0.26).toFixed(3));
+    el.style.borderColor = rgba(color, rand(0.4, 0.65).toFixed(3));
+    el.style.textShadow = '0 0 8px ' + rgba(color, 0.6);
+    el.style.top = top + 'px';
+    var spd = SPEED * rand(0.85, 1.3);
+    if (cls === 'lg') spd *= 0.85;
+    if (cls === 'sm') spd *= 1.15;
+    el.style.transform = 'translateX(' + (W + 30) + 'px)';
+    track.appendChild(el);
+    var w = el.offsetWidth;
+    cards.push({ el: el, x: W + 30, w: w, spd: spd });
+  }
+
+  function tick() {
+    for (var i = cards.length - 1; i >= 0; i--) {
+      var c = cards[i];
+      c.x -= c.spd;
+      c.el.style.transform = 'translateX(' + c.x + 'px)';
+      if (c.x + c.w < -30) {
+        c.el.remove();
+        cards.splice(i, 1);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // 周期生成，密度参数控制间隔
+  function scheduleSpawn() {
+    spawn();
+    var delay = (2600 / DENSITY) * rand(0.7, 1.3);
+    setTimeout(scheduleSpawn, delay);
+  }
+  // 起手铺一波，错开
+  function seed() {
+    var n = Math.min(lanes, 12);
+    for (var i = 0; i < n; i++) {
+      setTimeout(function () { spawn(); }, i * 180);
+    }
+  }
+  seed();
+  setTimeout(scheduleSpawn, 700);
+
+  // 点击/触摸发送一条新祝福
+  function onTap(clientX, clientY) {
+    var lane = Math.floor(clientY / laneH);
+    if (lane < 0) lane = 0;
+    if (lane >= lanes) lane = lanes - 1;
+    spawn({
+      text: pick(BLESSINGS),
+      color: pick(PALETTE),
+      lane: lane,
+      mine: true
+    });
+  }
+  function getXY(e) {
+    if (e.touches && e.touches[0]) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    if (e.changedTouches && e.changedTouches[0]) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+  track.addEventListener('click', function (e) {
+    var p = getXY(e);
+    onTap(p.x, p.y);
+  });
+  track.addEventListener('touchstart', function (e) {
+    var p = getXY(e);
+    onTap(p.x, p.y);
+  }, { passive: true });
+
+  window.addEventListener('resize', function () {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    lanes = Math.max(8, Math.floor(H / 50));
+    laneH = H / lanes;
+    buildStars();
+  });
+})();
+</script>
+</body>
+</html>

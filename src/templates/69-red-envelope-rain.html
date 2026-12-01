@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>红包雨抢抢抢</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "红包雨",
+  "category": "节日",
+  "description": "喜庆红色渐变背景配金色光点，大量红包从顶部飘落带旋转摆动，点击或触摸可抢红包触发金色粒子爆发与恭喜发财文字弹出，偶尔出现金色大红包奖励更高",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='bg' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23c41e3a'/><stop offset='1' stop-color='%237a0e1f'/></linearGradient></defs><rect width='120' height='68' fill='url(%23bg)'/><circle cx='20' cy='14' r='1' fill='%23ffd700' opacity='.8'/><circle cx='96' cy='22' r='1' fill='%23ffd700' opacity='.6'/><circle cx='60' cy='8' r='1' fill='%23ffd700' opacity='.7'/><g transform='rotate(12 22 38)'><rect x='12' y='28' width='20' height='26' rx='3' fill='%23e63946' stroke='%23ffd700' stroke-width='1'/><text x='22' y='46' font-size='10' fill='%23ffd700' text-anchor='middle' font-family='PingFang SC' font-weight='700'>福</text></g><g transform='rotate(-8 56 30)'><rect x='46' y='20' width='20' height='26' rx='3' fill='%23e63946' stroke='%23ffd700' stroke-width='1'/><text x='56' y='38' font-size='10' fill='%23ffd700' text-anchor='middle' font-family='PingFang SC' font-weight='700'>福</text></g><g transform='rotate(15 92 46)'><rect x='84' y='36' width='16' height='22' rx='3' fill='%23ffd700' stroke='%23fff3b0' stroke-width='1.2'/><text x='92' y='52' font-size='8' fill='%23c41e3a' text-anchor='middle' font-family='PingFang SC' font-weight='700'>福</text></g></svg>",
+  "params": [
+    { "key": "envelopeDensity", "type": "range", "label": "红包密度", "min": 5, "max": 30, "default": 12 },
+    { "key": "fallSpeed", "type": "range", "label": "下落速度", "min": 2, "max": 10, "default": 5 },
+    { "key": "bgColor", "type": "color", "label": "背景色", "default": "#c41e3a" }
+  ]
+}
+</script>
+<style>
+:root {
+  --envelope-density: 12;
+  --fall-speed: 5;
+  --bg-color: #c41e3a;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  color: #fff;
+  background: linear-gradient(180deg, var(--bg-color) 0%, #8b0f24 60%, #4a0713 100%);
+  touch-action: none;
+}
+#goldLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 2px at 12% 18%, rgba(255,215,0,0.85), transparent 60%),
+    radial-gradient(circle 1.5px at 78% 28%, rgba(255,215,0,0.7), transparent 60%),
+    radial-gradient(circle 2px at 35% 62%, rgba(255,215,0,0.75), transparent 60%),
+    radial-gradient(circle 1.5px at 88% 78%, rgba(255,215,0,0.6), transparent 60%),
+    radial-gradient(circle 2px at 52% 12%, rgba(255,215,0,0.7), transparent 60%),
+    radial-gradient(circle 1.5px at 22% 88%, rgba(255,215,0,0.55), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 50% 110%, rgba(255,215,0,0.18), transparent 70%);
+}
+#goldLayer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle 1px at 8% 40%, rgba(255,236,150,0.7), transparent 60%),
+    radial-gradient(circle 1px at 65% 50%, rgba(255,236,150,0.6), transparent 60%),
+    radial-gradient(circle 1px at 40% 30%, rgba(255,236,150,0.7), transparent 60%),
+    radial-gradient(circle 1px at 92% 60%, rgba(255,236,150,0.5), transparent 60%);
+  animation: goldShimmer 4s ease-in-out infinite alternate;
+}
+@keyframes goldShimmer {
+  0% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(40,0,8,0.5) 100%);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+.envelope {
+  position: absolute;
+  top: -80px;
+  width: 56px;
+  height: 72px;
+  border-radius: 6px;
+  background: linear-gradient(160deg, #e63946 0%, #c81d2e 50%, #8b0f1f 100%);
+  border: 2px solid #ffd700;
+  box-shadow:
+    0 4px 14px rgba(0,0,0,0.35),
+    inset 0 0 10px rgba(255,215,0,0.25),
+    inset 0 2px 0 rgba(255,255,255,0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  will-change: transform;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.envelope::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 40%;
+  background: linear-gradient(180deg, rgba(255,255,255,0.18), transparent);
+  border-radius: 6px 6px 0 0;
+  pointer-events: none;
+}
+.envelope .fu {
+  font-size: 26px;
+  font-weight: 800;
+  color: #ffd700;
+  text-shadow:
+    0 0 6px rgba(255,215,0,0.9),
+    0 1px 0 rgba(0,0,0,0.3);
+  font-family: "STKaiti", "KaiTi", "PingFang SC", serif;
+}
+.envelope.big {
+  width: 78px;
+  height: 96px;
+  background: linear-gradient(160deg, #ffd700 0%, #f0a500 50%, #c97800 100%);
+  border: 2px solid #fff3b0;
+  box-shadow:
+    0 6px 22px rgba(255,215,0,0.55),
+    inset 0 0 16px rgba(255,255,255,0.4),
+    0 0 30px rgba(255,215,0,0.4);
+}
+.envelope.big .fu {
+  font-size: 36px;
+  color: #c41e3a;
+  text-shadow: 0 0 6px rgba(255,255,255,0.8);
+}
+.envelope.popped {
+  pointer-events: none;
+}
+#hud {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.count-card {
+  background: rgba(0,0,0,0.45);
+  border: 1px solid rgba(255,215,0,0.55);
+  border-radius: 999px;
+  padding: 10px 22px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #ffd700;
+  text-shadow: 0 0 8px rgba(255,215,0,0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+}
+.count-card .num {
+  color: #fff;
+  font-size: 20px;
+  margin: 0 4px;
+}
+.title {
+  position: fixed;
+  left: 50%;
+  top: 22px;
+  transform: translateX(-50%);
+  z-index: 4;
+  text-align: center;
+  pointer-events: none;
+}
+.title .t {
+  font-size: clamp(20px, 5.2vw, 30px);
+  font-weight: 800;
+  letter-spacing: 6px;
+  color: #ffd700;
+  text-shadow: 0 0 14px rgba(255,215,0,0.8), 0 2px 0 rgba(0,0,0,0.3);
+  font-family: "STKaiti", "KaiTi", "PingFang SC", serif;
+}
+.title .s {
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: 8px;
+  color: rgba(255,236,150,0.7);
+}
+.toast {
+  position: absolute;
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffd700;
+  text-shadow: 0 0 10px rgba(255,215,0,0.9), 0 2px 0 rgba(0,0,0,0.4);
+  pointer-events: none;
+  font-family: "STKaiti", "KaiTi", "PingFang SC", serif;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+}
+.toast.big {
+  font-size: 30px;
+  color: #fff3b0;
+  text-shadow: 0 0 14px rgba(255,215,0,1), 0 2px 0 rgba(0,0,0,0.4);
+}
+#particleCanvas {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+<div id="goldLayer" aria-hidden="true"></div>
+<div id="stage"></div>
+<canvas id="particleCanvas"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="title">
+  <div class="t">红包雨</div>
+  <div class="s">HAPPY NEW YEAR</div>
+</div>
+<div id="hud">
+  <div class="count-card">已抢到 <span class="num" id="countNum">0</span> 个红包</div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+
+  var DENSITY = Math.max(5, Math.min(30, parseInt(cssVar('--envelope-density'), 10) || 12));
+  var SPEED = Math.max(2, Math.min(10, parseFloat(cssVar('--fall-speed')) || 5));
+  var BG = cssVar('--bg-color') || '#c41e3a';
+
+  var stage = document.getElementById('stage');
+  var countEl = document.getElementById('countNum');
+  var canvas = document.getElementById('particleCanvas');
+  var ctx = canvas.getContext('2d');
+  var DPR = Math.min(2, window.devicePixelRatio || 1);
+  var W = window.innerWidth;
+  var H = window.innerHeight;
+  function resizeCanvas() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resizeCanvas();
+
+  var count = 0;
+  var envelopes = [];
+  var particles = [];
+  var toasts = [];
+  var TOAST_TEXTS = ['恭喜发财', '大吉大利', '红包拿来', '财源滚滚', '福气满满', '鸿运当头'];
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function bumpCount(by, isBig) {
+    count += by;
+    countEl.textContent = count;
+    countEl.style.transition = 'none';
+    countEl.style.transform = 'scale(1.35)';
+    requestAnimationFrame(function () {
+      countEl.style.transition = 'transform .35s cubic-bezier(.34,1.56,.64,1)';
+      countEl.style.transform = 'scale(1)';
+    });
+  }
+
+  function spawnEnvelope() {
+    var big = Math.random() < 0.08;
+    var el = document.createElement('div');
+    el.className = 'envelope' + (big ? ' big' : '');
+    el.innerHTML = '<span class="fu">福</span>';
+    var size = big ? 78 : 56;
+    var x = rand(0, Math.max(0, W - size));
+    el.style.left = x + 'px';
+    el.style.top = (-90) + 'px';
+    var spd = SPEED * rand(0.85, 1.2) * (big ? 0.85 : 1);
+    var rot = rand(-12, 12);
+    var rotSpd = rand(-1.2, 1.2);
+    var swing = rand(20, 55);
+    var swingSpd = rand(0.018, 0.04);
+    var phase = rand(0, Math.PI * 2);
+    var y = -90;
+    stage.appendChild(el);
+    var env = {
+      el: el, x: x, baseX: x, y: y, spd: spd,
+      rot: rot, rotSpd: rotSpd, swing: swing, swingSpd: swingSpd,
+      phase: phase, big: big, size: size, grabbed: false
+    };
+    envelopes.push(env);
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      grab(env, e.clientX || (e.touches && e.touches[0].clientX) || x + size / 2,
+                       e.clientY || (e.touches && e.touches[0].clientY) || y + size / 2);
+    });
+  }
+
+  function grab(env, cx, cy) {
+    if (env.grabbed) return;
+    env.grabbed = true;
+    env.el.classList.add('popped');
+    var score = env.big ? 5 : 1;
+    // 放大爆发
+    env.el.style.transition = 'transform .32s ease-out, opacity .32s ease-out';
+    env.el.style.transform = 'translate(' + (env.x + env.size / 2) + 'px,' + env.y + 'px) translate(-50%,-50%) scale(2.2)';
+    env.el.style.opacity = '0';
+    // 粒子
+    burstParticles(cx, cy, env.big ? 32 : 18, env.big);
+    // 文字弹出
+    showToast(cx, cy, env.big ? pick(TOAST_TEXTS) + ' x' + score : pick(TOAST_TEXTS), env.big);
+    bumpCount(score);
+    setTimeout(function () {
+      if (env.el.parentNode) env.el.remove();
+    }, 360);
+  }
+
+  function burstParticles(cx, cy, n, isBig) {
+    for (var i = 0; i < n; i++) {
+      var a = rand(0, Math.PI * 2);
+      var sp = rand(2, isBig ? 9 : 6);
+      particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - rand(0, 2),
+        life: 1, decay: rand(0.018, 0.032),
+        size: rand(2, isBig ? 6 : 4),
+        color: Math.random() < 0.7 ? '#ffd700' : (isBig ? '#fff3b0' : '#ffe680')
+      });
+    }
+  }
+
+  function showToast(x, y, text, isBig) {
+    var el = document.createElement('div');
+    el.className = 'toast' + (isBig ? ' big' : '');
+    el.textContent = text;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.opacity = '0';
+    stage.appendChild(el);
+    var t = { el: el, x: x, y: y, vy: -1.4, life: 1, decay: 0.012 };
+    toasts.push(t);
+    requestAnimationFrame(function () {
+      el.style.transition = 'opacity .2s ease-out';
+      el.style.opacity = '1';
+    });
+  }
+
+  function tick() {
+    // envelopes
+    for (var i = envelopes.length - 1; i >= 0; i--) {
+      var e = envelopes[i];
+      if (e.grabbed) { envelopes.splice(i, 1); continue; }
+      e.y += e.spd;
+      e.phase += e.swingSpd;
+      e.rot += e.rotSpd;
+      var sx = e.baseX + Math.sin(e.phase) * e.swing;
+      var cx = sx + e.size / 2;
+      var cy = e.y + e.size / 2;
+      e.el.style.transform = 'translate(' + sx + 'px,' + e.y + 'px) rotate(' + e.rot + 'deg)';
+      if (e.y > H + 80) {
+        if (e.el.parentNode) e.el.remove();
+        envelopes.splice(i, 1);
+      }
+    }
+    // particles
+    ctx.clearRect(0, 0, W, H);
+    for (var j = particles.length - 1; j >= 0; j--) {
+      var p = particles[j];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.18;
+      p.vx *= 0.98;
+      p.life -= p.decay;
+      if (p.life <= 0) { particles.splice(j, 1); continue; }
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+      ctx.fill();
+      // 发光
+      ctx.globalAlpha = Math.max(0, p.life * 0.4);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.life * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // toasts
+    for (var k = toasts.length - 1; k >= 0; k--) {
+      var t = toasts[k];
+      t.y += t.vy;
+      t.vy *= 0.97;
+      t.life -= t.decay;
+      if (t.life <= 0) {
+        if (t.el.parentNode) t.el.remove();
+        toasts.splice(k, 1);
+        continue;
+      }
+      t.el.style.left = t.x + 'px';
+      t.el.style.top = t.y + 'px';
+      t.el.style.opacity = Math.max(0, t.life);
+      var scale = 1 + (1 - t.life) * 0.4;
+      t.el.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // 周期生成红包（密度参数控制间隔）
+  function scheduleSpawn() {
+    spawnEnvelope();
+    // 密度越大间隔越短
+    var delay = (2200 / DENSITY) * rand(0.7, 1.3);
+    setTimeout(scheduleSpawn, delay);
+  }
+  // 起手铺一波
+  for (var s = 0; s < Math.min(DENSITY, 14); s++) {
+    setTimeout(spawnEnvelope, s * (1600 / DENSITY));
+  }
+  setTimeout(scheduleSpawn, 800);
+
+  window.addEventListener('resize', function () {
+    resizeCanvas();
+  });
+})();
+</script>
+</body>
+</html>
