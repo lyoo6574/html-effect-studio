@@ -196,11 +196,14 @@ body{overflow:hidden;position:relative;background:#05081c}
   }
   requestAnimationFrame(frame);
 
-  /* 环境流星：偶尔自上方划过 */
-  setInterval(function () {
-    if (document.hidden) return;
-    spawnMeteor(rand(W * 0.05, W * 0.7), rand(-20, H * 0.18));
-  }, 3400);
+  /* 自动演示：每隔 2-4 秒生成一颗流星从屏幕划过 */
+  function autoMeteor() {
+    if (!document.hidden) {
+      spawnMeteor(rand(W * 0.05, W * 0.7), rand(-20, H * 0.18));
+    }
+    setTimeout(autoMeteor, 2000 + Math.random() * 2000);
+  }
+  setTimeout(autoMeteor, 500);
 
   /* 互动：click + touchstart（passive），600ms 内去重 */
   var lastTouch = 0;

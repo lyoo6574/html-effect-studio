@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>彩带礼炮</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "彩带礼炮",
+  "category": "节日",
+  "description": "深色渐变背景上从底部两侧交替发射的彩带礼炮，基于 canvas-confetti 物理算法，带重力、衰减、摆动与倾斜效果，点击屏幕可额外发射一波",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='bg' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#1a1140'/><stop offset='1' stop-color='#0a0820'/></linearGradient></defs><rect width='120' height='68' fill='url(#bg)'/><rect x='14' y='30' width='5' height='5' fill='#26ccff' transform='rotate(20 16 32)'/><circle cx='28' cy='22' r='3' fill='#ff6b6b'/><rect x='42' y='38' width='4' height='4' fill='#ffd93d' transform='rotate(-15 44 40)'/><circle cx='58' cy='18' r='2.5' fill='#26ccff'/><rect x='70' y='28' width='5' height='5' fill='#7bed9f' transform='rotate(30 72 30)'/><circle cx='86' cy='36' r='3' fill='#ff6b6b'/><rect x='98' y='24' width='4' height='4' fill='#ffd93d' transform='rotate(-25 100 26)'/></svg>",
+  "params": [
+    { "key": "particleCount", "type": "range", "label": "粒子数量", "min": 30, "max": 200, "default": 80, "unit": "个" },
+    { "key": "launchFrequency", "type": "range", "label": "发射频率", "min": 1, "max": 10, "default": 3, "unit": "档" },
+    { "key": "colorPrimary", "type": "color", "label": "主色调", "default": "#26ccff" }
+  ]
+}
+</script>
+<style>
+:root {
+  --particle-count: 80;
+  --launch-frequency: 3;
+  --color-primary: #26ccff;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: radial-gradient(ellipse at 50% 100%, #1a1140 0%, #0d0a28 55%, #060418 100%);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 60%, rgba(6, 4, 24, 0.5) 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  #stage { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="vignette"></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var COUNT = Math.max(1, parseInt(cssVar('--particle-count'), 10) || 80);
+  var FREQ = Math.max(1, Math.min(10, parseFloat(cssVar('--launch-frequency')) || 3));
+  var PRIMARY = cssVar('--color-primary') || '#26ccff';
+
+  // 根据主色调生成多色调色板
+  function hexToRgb(hex) {
+    var m = hex.replace('#', '');
+    if (m.length === 3) m = m.split('').map(function (c) { return c + c; }).join('');
+    var n = parseInt(m, 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(function (v) {
+      v = Math.max(0, Math.min(255, Math.round(v)));
+      return v.toString(16).padStart(2, '0');
+    }).join('');
+  }
+  function shiftHue(rgb, deg) {
+    var r = rgb.r / 255, g = rgb.g / 255, b = rgb.b / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var d = max - min, h = 0;
+    if (d !== 0) {
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+      if (h < 0) h += 360;
+    }
+    var l = (max + min) / 2;
+    var s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    h = (h + deg) % 360;
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    var m2 = l - c / 2;
+    var rp, gp, bp;
+    if (h < 60) { rp = c; gp = x; bp = 0; }
+    else if (h < 120) { rp = x; gp = c; bp = 0; }
+    else if (h < 180) { rp = 0; gp = c; bp = x; }
+    else if (h < 240) { rp = 0; gp = x; bp = c; }
+    else if (h < 300) { rp = x; gp = 0; bp = c; }
+    else { rp = c; gp = 0; bp = x; }
+    return { r: (rp + m2) * 255, g: (gp + m2) * 255, b: (bp + m2) * 255 };
+  }
+  var baseRgb = hexToRgb(PRIMARY);
+  var COLORS = [
+    PRIMARY,
+    rgbToHex(shiftHue(baseRgb, 60).r, shiftHue(baseRgb, 60).g, shiftHue(baseRgb, 60).b),
+    rgbToHex(shiftHue(baseRgb, 120).r, shiftHue(baseRgb, 120).g, shiftHue(baseRgb, 120).b),
+    rgbToHex(shiftHue(baseRgb, 180).r, shiftHue(baseRgb, 180).g, shiftHue(baseRgb, 180).b),
+    rgbToHex(shiftHue(baseRgb, -60).r, shiftHue(baseRgb, -60).g, shiftHue(baseRgb, -60).b),
+    rgbToHex(shiftHue(baseRgb, -120).r, shiftHue(baseRgb, -120).g, shiftHue(baseRgb, -120).b)
+  ];
+  var SHAPES = ['square', 'circle'];
+
+  // canvas-confetti 物理算法
+  function createParticle(opts) {
+    var radAngle = opts.angle * (Math.PI / 180);
+    var radSpread = opts.spread * (Math.PI / 180);
+    return {
+      x: opts.x, y: opts.y,
+      wobble: Math.random() * 10,
+      wobbleSpeed: Math.min(0.11, Math.random() * 0.1 + 0.05),
+      velocity: (opts.startVelocity * 0.5) + (Math.random() * opts.startVelocity),
+      angle2D: -radAngle + ((0.5 * radSpread) - (Math.random() * radSpread)),
+      tiltAngle: (Math.random() * 0.5 + 0.25) * Math.PI,
+      tick: 0,
+      totalTicks: opts.ticks || 200,
+      decay: opts.decay || 0.9,
+      gravity: (opts.gravity || 1) * 3,
+      color: opts.colors[Math.floor(Math.random() * opts.colors.length)],
+      shape: opts.shapes ? opts.shapes[Math.floor(Math.random() * opts.shapes.length)] : 'square',
+      scalar: opts.scalar || 1,
+      random: Math.random() + 2,
+      ovalScalar: 0.6
+    };
+  }
+
+  function updateParticle(p) {
+    p.x += Math.cos(p.angle2D) * p.velocity;
+    p.y += Math.sin(p.angle2D) * p.velocity + p.gravity;
+    p.velocity *= p.decay;
+    p.wobble += p.wobbleSpeed;
+    var wobbleX = p.x + (10 * p.scalar * Math.cos(p.wobble));
+    var wobbleY = p.y + (10 * p.scalar * Math.sin(p.wobble));
+    p.tiltAngle += 0.1;
+    var tiltSin = Math.sin(p.tiltAngle);
+    var tiltCos = Math.cos(p.tiltAngle);
+    var progress = (p.tick++) / p.totalTicks;
+    var alpha = 1 - progress;
+
+    var x1 = p.x + (p.random * tiltCos);
+    var y1 = p.y + (p.random * tiltSin);
+    var x2 = wobbleX + (p.random * tiltCos);
+    var y2 = wobbleY + (p.random * tiltSin);
+
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+
+    if (p.shape === 'circle') {
+      ctx.ellipse(p.x, p.y, Math.abs(x2 - x1) * p.ovalScalar, Math.abs(y2 - y1) * p.ovalScalar, Math.PI / 10 * p.wobble, 0, 2 * Math.PI);
+    } else {
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(wobbleX, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x1, wobbleY);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    return p.tick < p.totalTicks;
+  }
+
+  var particles = [];
+
+  function fireBurst(x, y, angle, count) {
+    var i;
+    for (i = 0; i < count; i++) {
+      particles.push(createParticle({
+        x: x, y: y,
+        angle: angle,
+        spread: 70,
+        startVelocity: 45,
+        ticks: 200,
+        decay: 0.9,
+        gravity: 1,
+        colors: COLORS,
+        shapes: SHAPES,
+        scalar: 0.8 + Math.random() * 0.7
+      }));
+    }
+  }
+
+  // 发射频率档位：1=慢，10=快
+  var launchInterval = 1000 + (1 - (FREQ - 1) / 9) * 2500;
+  var perBurst = Math.max(15, Math.round(COUNT / 4));
+  var side = 0; // 0=左下, 1=右下
+  var lastLaunch = 0;
+
+  function handleTap(clientX, clientY) {
+    fireBurst(W * 0.15, H, 60, perBurst);
+    fireBurst(W * 0.85, H, 120, perBurst);
+  }
+
+  canvas.addEventListener('click', function (e) {
+    handleTap(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('touchstart', function (e) {
+    if (e.touches && e.touches.length > 0) {
+      handleTap(e.touches[0].clientX, e.touches[0].clientY);
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+
+    if (!reducedMotion) {
+      if (now - lastLaunch > launchInterval) {
+        lastLaunch = now;
+        var ang = side === 0 ? 60 : 120;
+        var fx = side === 0 ? W * 0.1 : W * 0.9;
+        fireBurst(fx, H, ang, perBurst);
+        side = 1 - side;
+      }
+    }
+
+    ctx.clearRect(0, 0, W, H);
+    var keep = [];
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      // dt 缩放：将多帧的更新合并
+      var steps = Math.max(1, Math.round(dt));
+      var alive = true;
+      for (var s = 0; s < steps && alive; s++) {
+        alive = updateParticle(p);
+      }
+      if (alive && p.y < H + 80 && p.x > -100 && p.x < W + 100) keep.push(p);
+    }
+    particles = keep;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -270,6 +270,15 @@ body {
     if (Date.now() - lastTouch < 600) return; // 触屏已处理，忽略随后的合成 click
     burst(e.clientX, e.clientY);
   });
+
+  // 自动演示：每隔 2-3 秒在随机位置触发一次爱心爆炸
+  function autoDemo() {
+    var x = Math.random() * W;
+    var y = Math.random() * H * 0.6 + H * 0.1;
+    burst(x, y);
+    setTimeout(autoDemo, 2000 + Math.random() * 1000);
+  }
+  setTimeout(autoDemo, 500);
 })();
 </script>
 </body>

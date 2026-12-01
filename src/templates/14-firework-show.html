@@ -273,9 +273,12 @@ body {
   }
   requestAnimationFrame(frame);
 
-  setInterval(function () {
+  // 自动演示：每隔 1.5-2.5 秒在随机位置发射一发烟花
+  function autoFire() {
     launch(rand(W * 0.12, W * 0.88));
-  }, INTERVAL);
+    setTimeout(autoFire, 1500 + Math.random() * 1000);
+  }
+  setTimeout(autoFire, 500);
 
   var lastTouch = 0;
   window.addEventListener('touchstart', function (e) {

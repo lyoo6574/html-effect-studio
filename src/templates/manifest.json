@@ -45,7 +45,7 @@
   "44-rain-glass.html",
   "45-fire-bg.html",
   "46-kaleidoscope.html",
-  "47-audio-visualizer.html",
+  "47-confetti-cannon.html",
   "48-bounce-ball.html",
   "49-click-ripple.html",
   "50-magnetic-particles.html",
@@ -54,11 +54,14 @@
   "53-typewriter-multi.html",
   "54-text-explode.html",
   "55-gradient-flow.html",
-  "56-3d-earth.html",
-  "57-3d-photo-wall.html",
+  "56-fireworks-pro.html",
+  "57-snow-pro.html",
   "58-3d-cube.html",
   "59-data-dashboard.html",
   "60-flip-clock.html",
   "61-glow-buttons.html",
-  "62-flip-cards.html"
+  "62-flip-cards.html",
+  "63-starfield-links.html",
+  "64-bubble-rise.html",
+  "65-rain-streaks.html"
 ]

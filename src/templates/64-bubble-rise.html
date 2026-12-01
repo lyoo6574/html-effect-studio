@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>气泡上升</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "气泡上升",
+  "category": "氛围",
+  "description": "深蓝渐变海底背景下大量半透明气泡从底部缓慢上升，带有水平正弦摆动与高光反射效果，越往上越淡，点击触摸产生气泡爆发",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23031428'/><stop offset='1' stop-color='%23070d1c'/></linearGradient></defs><rect width='120' height='68' fill='url(%23g)'/><g fill='rgba(100,200,255,0.3)' stroke='rgba(150,220,255,0.5)' stroke-width='0.5'><circle cx='20' cy='48' r='7'/><circle cx='48' cy='40' r='5'/><circle cx='78' cy='52' r='8'/><circle cx='100' cy='36' r='4'/><circle cx='34' cy='22' r='3.5'/><circle cx='68' cy='16' r='3'/></g><circle cx='18' cy='46' r='1.4' fill='rgba(255,255,255,0.6)'/><circle cx='46' cy='38' r='1' fill='rgba(255,255,255,0.6)'/><circle cx='76' cy='50' r='1.5' fill='rgba(255,255,255,0.6)'/></svg>",
+  "params": [
+    { "key": "bubbleCount", "type": "range", "label": "气泡数量", "min": 15, "max": 80, "default": 30, "unit": "个" },
+    { "key": "riseSpeed", "type": "range", "label": "上升速度", "min": 0.5, "max": 5, "default": 2, "unit": "级" },
+    { "key": "bubbleColor", "type": "color", "label": "气泡颜色", "default": "rgba(100,200,255,0.3)" },
+    { "key": "maxSize", "type": "range", "label": "最大尺寸", "min": 10, "max": 50, "default": 25, "unit": "px" }
+  ]
+}
+</script>
+<style>
+:root {
+  --bubble-count: 30;
+  --rise-speed: 2;
+  --bubble-color: rgba(100,200,255,0.3);
+  --max-size: 25;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 100%, rgba(20,60,110,0.4), transparent 70%),
+    linear-gradient(180deg, #031428 0%, #051a36 40%, #070d1c 100%);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+  cursor: pointer;
+}
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: rgba(255,255,255,0.28);
+  font-size: 11px;
+  letter-spacing: 4px;
+  pointer-events: none;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint { display: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="hint">点击产生气泡 · TAP TO BURST</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
+
+  var COUNT = Math.max(15, Math.min(80, parseInt(cssVar('--bubble-count'), 10) || 30));
+  var RISE = Math.max(0.5, Math.min(5, parseFloat(cssVar('--rise-speed')) || 2));
+  var COLOR_RAW = cssVar('--bubble-color') || 'rgba(100,200,255,0.3)';
+  var MAX_SIZE = Math.max(10, Math.min(50, parseFloat(cssVar('--max-size')) || 25));
+
+  function parseColor(c) {
+    c = c.trim();
+    if (c.charAt(0) === '#') {
+      var h = c.slice(1);
+      if (h.length === 3) h = h.split('').map(function (x) { return x + x; }).join('');
+      return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+    }
+    var m = c.match(/rgba?\(([^)]+)\)/);
+    if (m) {
+      var parts = m[1].split(',').map(function (s) { return parseFloat(s.trim()); });
+      return { r: parts[0] || 0, g: parts[1] || 0, b: parts[2] || 0, a: parts[3] === undefined ? 1 : parts[3] };
+    }
+    return { r: 100, g: 200, b: 255, a: 0.3 };
+  }
+  var col = parseColor(COLOR_RAW);
+  var rgbStr = col.r + ',' + col.g + ',' + col.b;
+  var baseAlpha = col.a;
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // 气泡工厂
+  function makeBubble(x, y, sizeBoost) {
+    sizeBoost = sizeBoost || 1;
+    var size = (MAX_SIZE * 0.3 + Math.random() * MAX_SIZE * 0.7) * sizeBoost;
+    return {
+      x: x !== undefined ? x : Math.random() * W,
+      y: y !== undefined ? y : H + Math.random() * 120,
+      r: Math.max(3, size),
+      vy: 0.3 + Math.random() * 0.8,
+      vx: 0,
+      wobble: Math.random() * Math.PI * 2,
+      wobbleSpeed: 0.01 + Math.random() * 0.02,
+      wobbleAmp: 8 + Math.random() * 24,
+      alpha: 0.5 + Math.random() * 0.5,
+      burst: false,
+      life: 1
+    };
+  }
+
+  var bubbles = [];
+  function initBubbles() {
+    bubbles = [];
+    for (var i = 0; i < COUNT; i++) {
+      var b = makeBubble();
+      b.y = Math.random() * H; // 初始分布在全画布
+      bubbles.push(b);
+    }
+  }
+  initBubbles();
+
+  // 点击/触摸产生气泡爆发
+  function burst(x, y) {
+    for (var i = 0; i < 12; i++) {
+      var b = makeBubble(x, y, 0.55);
+      var angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+      var speed = 1 + Math.random() * 2;
+      b.vx = Math.cos(angle) * speed;
+      b.vy = Math.sin(angle) * speed - 0.8;
+      b.life = 1;
+      b.burst = true;
+      bubbles.push(b);
+    }
+  }
+
+  function handleTap(x, y) { burst(x, y); }
+  canvas.addEventListener('click', function (e) {
+    var rect = canvas.getBoundingClientRect();
+    handleTap(e.clientX - rect.left, e.clientY - rect.top);
+  });
+  canvas.addEventListener('touchstart', function (e) {
+    if (e.preventDefault) e.preventDefault();
+    var t = e.touches[0];
+    var rect = canvas.getBoundingClientRect();
+    handleTap(t.clientX - rect.left, t.clientY - rect.top);
+  }, { passive: false });
+
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var riseFactor = RISE / 2;
+  var fadeStart = H * 0.4;
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(now - last, 40) / 16.667;
+    last = now;
+
+    ctx.clearRect(0, 0, W, H);
+    fadeStart = H * 0.4;
+
+    for (var i = bubbles.length - 1; i >= 0; i--) {
+      var b = bubbles[i];
+      b.wobble += b.wobbleSpeed * dt;
+
+      if (b.burst) {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.vy += 0.03 * dt; // 轻微重力
+        b.life -= 0.012 * dt;
+        if (b.life <= 0) { bubbles.splice(i, 1); continue; }
+      } else {
+        // 水平正弦摆动
+        b.x += Math.sin(b.wobble) * b.wobbleAmp * 0.01 * dt;
+        b.y -= b.vy * dt * riseFactor;
+        // 越往上越淡
+        if (b.y < fadeStart) {
+          b.alpha = Math.max(0, b.alpha - 0.004 * dt);
+        }
+        if (b.y < -b.r * 2 || b.alpha <= 0) {
+          bubbles[i] = makeBubble(); // 重生
+          continue;
+        }
+      }
+
+      // 渲染：径向渐变 + 高光 + 描边
+      var alpha = (b.burst ? b.life : b.alpha) * baseAlpha;
+      var r = b.r;
+      var grad = ctx.createRadialGradient(b.x - r * 0.3, b.y - r * 0.3, r * 0.1, b.x, b.y, r);
+      grad.addColorStop(0, 'rgba(' + rgbStr + ',' + (alpha * 0.9) + ')');
+      grad.addColorStop(0.7, 'rgba(' + rgbStr + ',' + (alpha * 0.35) + ')');
+      grad.addColorStop(1, 'rgba(' + rgbStr + ',' + (alpha * 0.08) + ')');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r, 0, 6.283);
+      ctx.fill();
+
+      // 高光反射
+      ctx.fillStyle = 'rgba(255,255,255,' + (alpha * 0.55) + ')';
+      ctx.beginPath();
+      ctx.arc(b.x - r * 0.35, b.y - r * 0.35, r * 0.18, 0, 6.283);
+      ctx.fill();
+
+      // 描边
+      ctx.strokeStyle = 'rgba(' + rgbStr + ',' + (alpha * 0.5) + ')';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r, 0, 6.283);
+      ctx.stroke();
+    }
+
+    if (!reducedMotion) requestAnimationFrame(frame);
+  }
+
+  if (reducedMotion) {
+    frame(performance.now());
+  } else {
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>烟花大会</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "烟花大会",
+  "category": "节日",
+  "description": "深蓝夜空下从底部发射的烟花弹升至高点后爆炸，基于 canvas-confetti 物理算法的爆炸粒子带重力、衰减、摆动与拖尾，点击屏幕在指定位置爆炸",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='bg' cx='0.5' cy='1' r='1'><stop offset='0' stop-color='#0a0e27'/><stop offset='1' stop-color='#020410'/></radialGradient></defs><rect width='120' height='68' fill='url(#bg)'/><circle cx='12' cy='18' r='0.5' fill='#fff' opacity='0.7'/><circle cx='108' cy='12' r='0.5' fill='#fff' opacity='0.7'/><circle cx='100' cy='30' r='0.4' fill='#fff' opacity='0.5'/><g transform='translate(40,28)'><circle cx='0' cy='0' r='1.5' fill='#ffd93d'/><circle cx='8' cy='-4' r='1.2' fill='#ff6b6b'/><circle cx='-8' cy='-2' r='1.2' fill='#26ccff'/><circle cx='6' cy='6' r='1' fill='#7bed9f'/><circle cx='-6' cy='5' r='1' fill='#ffd93d'/><circle cx='0' cy='-8' r='1' fill='#ff6b6b'/></g><g transform='translate(85,18)'><circle cx='0' cy='0' r='1.4' fill='#26ccff'/><circle cx='6' cy='4' r='1' fill='#ff6b6b'/><circle cx='-5' cy='3' r='1' fill='#ffd93d'/><circle cx='0' cy='-6' r='0.9' fill='#7bed9f'/></g></svg>",
+  "params": [
+    { "key": "fireworkCount", "type": "range", "label": "烟花数量", "min": 3, "max": 15, "default": 6, "unit": "组" },
+    { "key": "explosionForce", "type": "range", "label": "爆炸力度", "min": 30, "max": 80, "default": 50, "unit": "" },
+    { "key": "backgroundColor", "type": "color", "label": "背景色", "default": "#0a0e27" }
+  ]
+}
+</script>
+<style>
+:root {
+  --firework-count: 6;
+  --explosion-force: 50;
+  --background-color: #0a0e27;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: var(--background-color);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  #stage { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    buildStars();
+  }
+  window.addEventListener('resize', resize);
+
+  var COUNT = Math.max(1, parseInt(cssVar('--firework-count'), 10) || 6);
+  var FORCE = Math.max(30, Math.min(80, parseFloat(cssVar('--explosion-force')) || 50));
+  var BGCOLOR = cssVar('--background-color') || '#0a0e27';
+
+  // 调色板
+  var PALETTE = ['#ffd93d', '#ff6b6b', '#26ccff', '#7bed9f', '#ff9ff3', '#feca57', '#48dbfb', '#ee5253'];
+  var SHAPES = ['square', 'circle', 'star'];
+
+  function randomColor() {
+    return PALETTE[Math.floor(Math.random() * PALETTE.length)];
+  }
+  function pickShape() {
+    return SHAPES[Math.floor(Math.random() * SHAPES.length)];
+  }
+
+  // 背景星空
+  var stars = [];
+  function buildStars() {
+    stars = [];
+    var n = Math.round((W * H) / 9000);
+    var i;
+    for (i = 0; i < n; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.85,
+        r: Math.random() * 1.1 + 0.2,
+        a: 0.3 + Math.random() * 0.6,
+        tw: Math.random() * Math.PI * 2
+      });
+    }
+  }
+  resize();
+
+  // canvas-confetti 物理算法（爆炸粒子）
+  function createParticle(opts) {
+    var radAngle = opts.angle * (Math.PI / 180);
+    var radSpread = opts.spread * (Math.PI / 180);
+    return {
+      x: opts.x, y: opts.y,
+      wobble: Math.random() * 10,
+      wobbleSpeed: Math.min(0.11, Math.random() * 0.1 + 0.05),
+      velocity: (opts.startVelocity * 0.5) + (Math.random() * opts.startVelocity),
+      angle2D: -radAngle + ((0.5 * radSpread) - (Math.random() * radSpread)),
+      tiltAngle: (Math.random() * 0.5 + 0.25) * Math.PI,
+      tick: 0,
+      totalTicks: opts.ticks || 200,
+      decay: opts.decay || 0.9,
+      gravity: (opts.gravity || 1) * 3,
+      color: opts.colors[Math.floor(Math.random() * opts.colors.length)],
+      shape: opts.shapes ? opts.shapes[Math.floor(Math.random() * opts.shapes.length)] : 'square',
+      scalar: opts.scalar || 1,
+      random: Math.random() + 2,
+      ovalScalar: 0.6
+    };
+  }
+
+  function updateParticle(p) {
+    p.x += Math.cos(p.angle2D) * p.velocity;
+    p.y += Math.sin(p.angle2D) * p.velocity + p.gravity;
+    p.velocity *= p.decay;
+    p.wobble += p.wobbleSpeed;
+    var wobbleX = p.x + (10 * p.scalar * Math.cos(p.wobble));
+    var wobbleY = p.y + (10 * p.scalar * Math.sin(p.wobble));
+    p.tiltAngle += 0.1;
+    var tiltSin = Math.sin(p.tiltAngle);
+    var tiltCos = Math.cos(p.tiltAngle);
+    var progress = (p.tick++) / p.totalTicks;
+    var alpha = 1 - progress;
+
+    var x1 = p.x + (p.random * tiltCos);
+    var y1 = p.y + (p.random * tiltSin);
+    var x2 = wobbleX + (p.random * tiltCos);
+    var y2 = wobbleY + (p.random * tiltSin);
+
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+
+    if (p.shape === 'circle') {
+      ctx.ellipse(p.x, p.y, Math.abs(x2 - x1) * p.ovalScalar, Math.abs(y2 - y1) * p.ovalScalar, Math.PI / 10 * p.wobble, 0, 2 * Math.PI);
+      ctx.fill();
+    } else if (p.shape === 'star') {
+      drawStar(ctx, p.x, p.y, Math.max(2, Math.abs(x2 - x1) * 0.5), 5, Math.PI / 10 * p.wobble);
+    } else {
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(wobbleX, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x1, wobbleY);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    return p.tick < p.totalTicks;
+  }
+
+  function drawStar(c, cx, cy, r, points, rotation) {
+    var i;
+    var outer = r;
+    var inner = r * 0.45;
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(rotation);
+    c.beginPath();
+    for (i = 0; i < points * 2; i++) {
+      var rad = (i % 2 === 0) ? outer : inner;
+      var ang = (Math.PI / points) * i - Math.PI / 2;
+      var px = Math.cos(ang) * rad;
+      var py = Math.sin(ang) * rad;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+
+  // 烟花弹（上升阶段 + 拖尾）
+  var rockets = [];
+  var sparks = []; // 爆炸粒子
+
+  function launchRocket(targetX, targetY) {
+    var startX = targetX + (Math.random() - 0.5) * 80;
+    var startY = H;
+    var dx = targetX - startX;
+    var dy = targetY - startY; // 负值
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var speed = 12;
+    var vx = (dx / dist) * speed;
+    var vy = (dy / dist) * speed;
+    rockets.push({
+      x: startX, y: startY,
+      vx: vx, vy: vy,
+      tx: targetX, ty: targetY,
+      color: randomColor(),
+      trail: []
+    });
+  }
+
+  function explode(x, y, color) {
+    var baseCount = 40 + Math.round(FORCE * 1.2);
+    // 取主色 + 邻近色
+    var colors = [color];
+    var idx = PALETTE.indexOf(color);
+    if (idx >= 0) {
+      colors.push(PALETTE[(idx + 1) % PALETTE.length]);
+      colors.push(PALETTE[(idx + 3) % PALETTE.length]);
+    } else {
+      colors.push(randomColor());
+      colors.push(randomColor());
+    }
+    var i;
+    for (i = 0; i < baseCount; i++) {
+      sparks.push(createParticle({
+        x: x, y: y,
+        angle: 90,
+        spread: 360,
+        startVelocity: FORCE * 0.18,
+        ticks: 120 + Math.floor(Math.random() * 60),
+        decay: 0.92,
+        gravity: 0.6,
+        colors: colors,
+        shapes: SHAPES,
+        scalar: 0.7 + Math.random() * 0.6
+      }));
+    }
+  }
+
+  // 自动发射
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var launchInterval = Math.max(400, 2200 - COUNT * 130);
+  var lastLaunch = 0;
+
+  function handleTap(cx, cy) {
+    var tx = cx;
+    var ty = Math.min(cy, H * 0.45);
+    launchRocket(tx, ty);
+  }
+  canvas.addEventListener('click', function (e) {
+    handleTap(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('touchstart', function (e) {
+    if (e.touches && e.touches.length > 0) {
+      handleTap(e.touches[0].clientX, e.touches[0].clientY);
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min((now - last) / 16.667, 3);
+    last = now;
+
+    if (!reducedMotion) {
+      if (now - lastLaunch > launchInterval && rockets.length < COUNT) {
+        lastLaunch = now;
+        var tx = W * (0.15 + Math.random() * 0.7);
+        var ty = H * (0.18 + Math.random() * 0.3);
+        launchRocket(tx, ty);
+      }
+    }
+
+    // 背景填充（半透明叠加营造拖尾余晖）
+    ctx.fillStyle = BGCOLOR;
+    ctx.globalAlpha = 0.22;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+
+    // 星空
+    var t = now / 1000;
+    var i;
+    for (i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var tw = 0.5 + 0.5 * Math.sin(t * 1.5 + s.tw);
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = s.a * tw;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 火箭上升 + 拖尾
+    var keepRockets = [];
+    ctx.globalCompositeOperation = 'lighter';
+    for (i = 0; i < rockets.length; i++) {
+      var r = rockets[i];
+      r.trail.push({ x: r.x, y: r.y, life: 1 });
+      if (r.trail.length > 12) r.trail.shift();
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      r.vy += 0.08 * dt; // 轻微减速
+
+      // 拖尾
+      var j;
+      for (j = 0; j < r.trail.length; j++) {
+        var tr = r.trail[j];
+        tr.life -= 0.08 * dt;
+        if (tr.life > 0) {
+          ctx.fillStyle = r.color;
+          ctx.globalAlpha = tr.life * 0.7;
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, 1.6 + j * 0.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // 火箭头
+      ctx.fillStyle = r.color;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // 到达高点爆炸
+      if (r.y <= r.ty || r.vy >= 0) {
+        explode(r.x, r.y, r.color);
+      } else {
+        keepRockets.push(r);
+      }
+    }
+    rockets = keepRockets;
+
+    // 爆炸粒子
+    var keepSparks = [];
+    for (i = 0; i < sparks.length; i++) {
+      var p = sparks[i];
+      var steps = Math.max(1, Math.round(dt));
+      var alive = true;
+      for (var st = 0; st < steps && alive; st++) {
+        alive = updateParticle(p);
+      }
+      if (alive) keepSparks.push(p);
+    }
+    sparks = keepSparks;
+    ctx.globalCompositeOperation = 'source-over';
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>雨滴流线</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "雨滴流线",
+  "category": "氛围",
+  "description": "深灰蓝渐变背景远处灯光模糊光斑，大量雨滴从顶部带速度和拖尾下落，渲染为带长度和角度的线段，溅落底部产生小水花粒子爆发，风力可调改变雨滴角度",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%231a2030'/><stop offset='1' stop-color='%230a0e18'/></linearGradient></defs><rect width='120' height='68' fill='url(%23g)'/><circle cx='28' cy='42' r='9' fill='%23445' opacity='0.16'/><circle cx='92' cy='30' r='11' fill='%23335' opacity='0.13'/><g stroke='rgba(174,194,224,0.6)' stroke-width='0.8' stroke-linecap='round'><line x1='14' y1='6' x2='10' y2='24'/><line x1='32' y1='2' x2='28' y2='20'/><line x1='50' y1='10' x2='46' y2='28'/><line x1='70' y1='0' x2='66' y2='18'/><line x1='88' y1='6' x2='84' y2='26'/><line x1='106' y1='2' x2='102' y2='22'/></g></svg>",
+  "params": [
+    { "key": "rainDensity", "type": "range", "label": "雨滴密度", "min": 50, "max": 300, "default": 150, "unit": "条" },
+    { "key": "fallSpeed", "type": "range", "label": "下落速度", "min": 5, "max": 20, "default": 10, "unit": "级" },
+    { "key": "rainColor", "type": "color", "label": "雨滴颜色", "default": "rgba(174,194,224,0.6)" },
+    { "key": "wind", "type": "range", "label": "风力", "min": -5, "max": 5, "default": 0, "unit": "级" }
+  ]
+}
+</script>
+<style>
+:root {
+  --rain-density: 150;
+  --fall-speed: 10;
+  --rain-color: rgba(174,194,224,0.6);
+  --wind: 0;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(circle at 22% 72%, rgba(90,100,130,0.22) 0%, transparent 13%),
+    radial-gradient(circle at 78% 44%, rgba(70,80,110,0.20) 0%, transparent 15%),
+    linear-gradient(180deg, #1a2030 0%, #121828 50%, #0a0e18 100%);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: rgba(255,255,255,0.22);
+  font-size: 11px;
+  letter-spacing: 4px;
+  pointer-events: none;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint { display: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="hint">雨夜流线 · RAIN STREAKS</div>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
+
+  var DENSITY = Math.max(50, Math.min(300, parseInt(cssVar('--rain-density'), 10) || 150));
+  var FALL = Math.max(5, Math.min(20, parseFloat(cssVar('--fall-speed')) || 10));
+  var COLOR_RAW = cssVar('--rain-color') || 'rgba(174,194,224,0.6)';
+  var WIND = Math.max(-5, Math.min(5, parseFloat(cssVar('--wind')) || 0));
+
+  function parseColor(c) {
+    c = c.trim();
+    if (c.charAt(0) === '#') {
+      var h = c.slice(1);
+      if (h.length === 3) h = h.split('').map(function (x) { return x + x; }).join('');
+      return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+    }
+    var m = c.match(/rgba?\(([^)]+)\)/);
+    if (m) {
+      var parts = m[1].split(',').map(function (s) { return parseFloat(s.trim()); });
+      return { r: parts[0] || 0, g: parts[1] || 0, b: parts[2] || 0, a: parts[3] === undefined ? 1 : parts[3] };
+    }
+    return { r: 174, g: 194, b: 224, a: 0.6 };
+  }
+  var col = parseColor(COLOR_RAW);
+  var rgbStr = col.r + ',' + col.g + ',' + col.b;
+  var baseAlpha = col.a;
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // 风力 → 水平速度；下落速度因子
+  var windVel = WIND * 0.8;
+  var fallFactor = FALL / 10;
+
+  function makeDrop() {
+    var len = 8 + Math.random() * 18;
+    return {
+      x: Math.random() * (W + 200) - 100,
+      y: Math.random() * -H,
+      len: len,
+      speed: (4 + Math.random() * 4) * fallFactor,
+      alpha: 0.3 + Math.random() * 0.5,
+      depth: 0.4 + Math.random() * 0.6 // 远近层次
+    };
+  }
+
+  var drops = [];
+  function initDrops() {
+    drops = [];
+    for (var i = 0; i < DENSITY; i++) {
+      var d = makeDrop();
+      d.y = Math.random() * H; // 初始分布
+      drops.push(d);
+    }
+  }
+  initDrops();
+
+  // 水花粒子
+  var splashes = [];
+  function addSplash(x, y) {
+    var count = 3 + Math.floor(Math.random() * 3);
+    for (var i = 0; i < count; i++) {
+      var angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.7;
+      var speed = 1 + Math.random() * 2.5;
+      splashes.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        size: 0.8 + Math.random() * 1.2
+      });
+    }
+  }
+
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(now - last, 40) / 16.667;
+    last = now;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // 雨滴方向（受风力影响）
+    var angle = Math.atan2(fallFactor * 10, windVel);
+    var dx = Math.cos(angle);
+    var dy = Math.sin(angle);
+
+    // 更新和绘制雨滴
+    ctx.lineCap = 'round';
+    for (var i = 0; i < drops.length; i++) {
+      var d = drops[i];
+      var sp = d.speed * d.depth;
+      d.x += windVel * d.depth * dt;
+      d.y += sp * dt;
+
+      // 落地产生水花并重生
+      if (d.y > H) {
+        addSplash(d.x, H);
+        drops[i] = makeDrop();
+        continue;
+      }
+
+      // 绘制带拖尾渐变的线段
+      var tailX = d.x - dx * d.len * d.depth;
+      var tailY = d.y - dy * d.len * d.depth;
+      var grad = ctx.createLinearGradient(tailX, tailY, d.x, d.y);
+      grad.addColorStop(0, 'rgba(' + rgbStr + ',0)');
+      grad.addColorStop(1, 'rgba(' + rgbStr + ',' + (d.alpha * baseAlpha * d.depth) + ')');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 0.8 + d.depth * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(d.x, d.y);
+      ctx.stroke();
+    }
+
+    // 更新和绘制水花
+    for (var j = splashes.length - 1; j >= 0; j--) {
+      var s = splashes[j];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vy += 0.15 * dt; // 重力
+      s.life -= 0.04 * dt;
+      if (s.life <= 0) { splashes.splice(j, 1); continue; }
+      ctx.fillStyle = 'rgba(' + rgbStr + ',' + (s.life * baseAlpha * 0.8) + ')';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size * s.life, 0, 6.283);
+      ctx.fill();
+    }
+
+    if (!reducedMotion) requestAnimationFrame(frame);
+  }
+
+  if (reducedMotion) {
+    frame(performance.now());
+  } else {
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>
