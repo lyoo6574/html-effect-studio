@@ -8,8 +8,8 @@
 {
   "name": "3D粒子圣诞树",
   "category": "节日",
-  "description": "五万粒子螺旋灯带汇聚成3D旋转圣诞树，地面光环法阵、空中星点、树顶3D爱心、前景大雪花飘落，俯视视角全景呈现。忠实还原GitHub ZekangLi-Zico/Christmas-Tree项目",
-  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='bg' cx='0.5' cy='0.7' r='0.8'><stop offset='0' stop-color='%23050810'/><stop offset='1' stop-color='%23000102'/></radialGradient></defs><rect width='120' height='68' fill='url(%23bg)'/><g opacity='0.9'><circle cx='60' cy='8' r='1.5' fill='%23ff5599'/><circle cx='56' cy='16' r='0.8' fill='%2329d4ff'/><circle cx='64' cy='14' r='0.8' fill='%2329d4ff'/><circle cx='52' cy='24' r='0.7' fill='%2329d4ff'/><circle cx='68' cy='22' r='0.7' fill='%2329d4ff'/><circle cx='48' cy='32' r='0.6' fill='%2329d4ff'/><circle cx='72' cy='30' r='0.6' fill='%2329d4ff'/><circle cx='44' cy='40' r='0.5' fill='%2329d4ff'/><circle cx='76' cy='38' r='0.5' fill='%2329d4ff'/><circle cx='40' cy='48' r='0.5' fill='%2329d4ff'/><circle cx='80' cy='46' r='0.5' fill='%2329d4ff'/><circle cx='36' cy='56' r='0.4' fill='%2329d4ff'/><circle cx='84' cy='54' r='0.4' fill='%2329d4ff'/></g><ellipse cx='60' cy='62' rx='36' ry='3' fill='none' stroke='%234060ff' stroke-width='0.5' opacity='0.6'/><ellipse cx='60' cy='62' rx='28' ry='2.5' fill='none' stroke='%234060ff' stroke-width='0.5' opacity='0.5'/><circle cx='15' cy='12' r='1' fill='%23fff' opacity='0.7'/><circle cx='105' cy='20' r='0.8' fill='%23fff' opacity='0.6'/><circle cx='90' cy='8' r='0.6' fill='%23fff' opacity='0.5'/></svg>",
+  "description": "五万粒子螺旋灯带汇聚成冰蓝极光3D旋转圣诞树，地面光环法阵、空中星点、树顶3D爱心、前景大雪花飘落，俯视视角全景呈现。忠实还原tree(1)(1).py极光冰蓝色调",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='bg' cx='0.5' cy='0.7' r='0.8'><stop offset='0' stop-color='%23050818'/><stop offset='1' stop-color='%23000208'/></radialGradient></defs><rect width='120' height='68' fill='url(%23bg)'/><g opacity='0.9'><circle cx='60' cy='8' r='1.5' fill='%238cb4ff'/><circle cx='56' cy='16' r='0.8' fill='%235090ff'/><circle cx='64' cy='14' r='0.8' fill='%235090ff'/><circle cx='52' cy='24' r='0.7' fill='%234080ff'/><circle cx='68' cy='22' r='0.7' fill='%234080ff'/><circle cx='48' cy='32' r='0.6' fill='%233070f0'/><circle cx='72' cy='30' r='0.6' fill='%233070f0'/><circle cx='44' cy='40' r='0.5' fill='%232868e8'/><circle cx='76' cy='38' r='0.5' fill='%232868e8'/><circle cx='40' cy='48' r='0.5' fill='%232060e0'/><circle cx='80' cy='46' r='0.5' fill='%232060e0'/><circle cx='36' cy='56' r='0.4' fill='%231858d8'/><circle cx='84' cy='54' r='0.4' fill='%231858d8'/></g><ellipse cx='60' cy='62' rx='36' ry='3' fill='none' stroke='%234060ff' stroke-width='0.5' opacity='0.6'/><ellipse cx='60' cy='62' rx='28' ry='2.5' fill='none' stroke='%233050f0' stroke-width='0.5' opacity='0.5'/><circle cx='15' cy='12' r='1' fill='%23aac4ff' opacity='0.7'/><circle cx='105' cy='20' r='0.8' fill='%23aac4ff' opacity='0.6'/><circle cx='90' cy='8' r='0.6' fill='%23aac4ff' opacity='0.5'/></svg>",
   "params": [
     { "key": "treePoints", "type": "range", "label": "树粒子数量", "min": 5000, "max": 50000, "default": 50000, "step": 5000, "unit": "个" },
     { "key": "rotationSpeed", "type": "range", "label": "旋转速度", "min": 0.001, "max": 0.012, "default": 0.0045, "step": 0.0005, "unit": "" },
@@ -44,7 +44,7 @@ body {
   left: 40px;
   top: 33%;
   z-index: 2;
-  color: #fff;
+  color: #dceeff;
   font-size: 2.8em;
   font-weight: normal;
   text-shadow: 0 0 12px rgba(80, 160, 255, 0.6), 0 0 24px rgba(40, 120, 255, 0.3);
@@ -162,20 +162,21 @@ body {
 
       let midBoost = 1.0 - Math.abs(h - 0.55) * 1.5;
       if (midBoost < 0.15) midBoost = 0.15;
-      const baseG = 155 + (90 * midBoost) | 0;
-      const baseB = 185 + (70 * midBoost) | 0;
+      // 冰蓝极光色调：base_g = 190 + 45*mid_boost, R = base_g-55, G = base_g, B = 255
+      const baseG = 190 + (45 * midBoost) | 0;
 
-      let cg = Math.min(255, baseG + (Math.random() * 36 - 15) | 0);
-      let cb = Math.min(255, baseB + (Math.random() * 50 - 15) | 0);
+      let cr = Math.min(255, baseG - 55 + (Math.random() * 26 - 10) | 0);
+      let cg = Math.min(255, baseG + (Math.random() * 26 - 10) | 0);
 
+      // 点缀更亮的小灯（接近白色的淡蓝）
       if (Math.random() < 0.08) {
-        cg = 255 - (Math.random() * 36) | 0;
-        cb = 230 + (Math.random() * 26) | 0;
+        cr = 215 + (Math.random() * 26) | 0;
+        cg = 235 + (Math.random() * 21) | 0;
       }
 
-      pts[idx + 3] = 255;  // r
+      pts[idx + 3] = cr;   // r
       pts[idx + 4] = cg;   // g
-      pts[idx + 5] = cb;   // b
+      pts[idx + 5] = 255;  // b
       idx += 6;
     }
 
@@ -195,11 +196,12 @@ body {
       pts[idx + 1] = y;
       pts[idx + 2] = Math.sin(angle) * r + (Math.random() - 0.5) * 0.16;
 
-      const cg = 165 + (Math.random() * 61) | 0;
-      const cb = 190 + (Math.random() * 61) | 0;
-      pts[idx + 3] = 255;
+      // 冰蓝深色填充: R=125-185, G=190-240, B=255
+      const cr = 125 + (Math.random() * 61) | 0;
+      const cg = 190 + (Math.random() * 51) | 0;
+      pts[idx + 3] = cr;
       pts[idx + 4] = cg;
-      pts[idx + 5] = cb;
+      pts[idx + 5] = 255;
       idx += 6;
     }
 
@@ -221,8 +223,9 @@ body {
       let c;
       if (Math.random() < 0.15) c = 235 + (Math.random() * 21) | 0;
       else c = 190 + (Math.random() * 46) | 0;
-      pts[idx + 3] = c;
-      pts[idx + 4] = c;
+      // 蓝紫光环: R=c*0.72, G=c*0.86, B=255
+      pts[idx + 3] = (c * 0.72) | 0;
+      pts[idx + 4] = (c * 0.86) | 0;
       pts[idx + 5] = 255;
     }
     return pts;
@@ -237,8 +240,9 @@ body {
       pts[idx + 1] = 3 + Math.random() * 15;
       pts[idx + 2] = (Math.random() - 0.5) * 36;
       const base = 215 + (Math.random() * 41) | 0;
-      pts[idx + 3] = base;
-      pts[idx + 4] = base;
+      // 蓝紫星点: R=base*0.72, G=base*0.88, B=255
+      pts[idx + 3] = (base * 0.72) | 0;
+      pts[idx + 4] = (base * 0.88) | 0;
       pts[idx + 5] = 255;
     }
     return pts;
@@ -267,14 +271,13 @@ body {
         let factor = 1.15 - 0.5 * dist;
         if (factor < 0.35) factor = 0.35;
 
-        let g = (130 * factor + 80) | 0;
-        let b = (190 * factor + 70) | 0;
-        if (g < 120) g = 120; if (g > 255) g = 255;
-        if (b < 120) b = 120; if (b > 255) b = 255;
+        // 蓝紫爱心: g=190*factor+45 (clamped 170-255), R=140-185, B=255
+        let g = (190 * factor + 45) | 0;
+        if (g < 170) g = 170; if (g > 255) g = 255;
 
-        pts[idx + 3] = 255;
-        pts[idx + 4] = g;
-        pts[idx + 5] = b;
+        pts[idx + 3] = 140 + (Math.random() * 46) | 0;  // r: 140-185
+        pts[idx + 4] = g;                                 // g: 170-255
+        pts[idx + 5] = 255;                               // b
         count++;
       }
     }
@@ -334,12 +337,12 @@ body {
       const a3 = (alpha / 6) | 0;
       const a4 = (alpha / 3) | 0;
 
-      // 多层光晕（忠实还原draw_snow2d的alpha叠加）
-      if (a1 > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (a1/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r1, 0, TAU); ctx.fill(); }
-      if (a2 > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (a2/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r2, 0, TAU); ctx.fill(); }
-      if (a3 > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (a3/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r3, 0, TAU); ctx.fill(); }
-      if (a4 > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (a4/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r4, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,' + (alpha/255).toFixed(3) + ')';
+      // 冰蓝白雪花 (220,238,255) 多层光晕（忠实还原draw_snow2d的alpha叠加）
+      if (a1 > 0) { ctx.fillStyle = 'rgba(220,238,255,' + (a1/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r1, 0, TAU); ctx.fill(); }
+      if (a2 > 0) { ctx.fillStyle = 'rgba(220,238,255,' + (a2/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r2, 0, TAU); ctx.fill(); }
+      if (a3 > 0) { ctx.fillStyle = 'rgba(220,238,255,' + (a3/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r3, 0, TAU); ctx.fill(); }
+      if (a4 > 0) { ctx.fillStyle = 'rgba(220,238,255,' + (a4/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r4, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = 'rgba(220,238,255,' + (alpha/255).toFixed(3) + ')';
       ctx.beginPath(); ctx.arc(cx, cy, r5, 0, TAU); ctx.fill();
     }
   }
