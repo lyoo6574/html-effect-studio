@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D粒子圣诞树</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "3D粒子圣诞树",
+  "category": "节日",
+  "description": "五万粒子螺旋灯带汇聚成3D旋转圣诞树，地面光环法阵、空中星点、树顶3D爱心、前景大雪花飘落，俯视视角全景呈现。忠实还原GitHub ZekangLi-Zico/Christmas-Tree项目",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><defs><radialGradient id='bg' cx='0.5' cy='0.7' r='0.8'><stop offset='0' stop-color='%23050810'/><stop offset='1' stop-color='%23000102'/></radialGradient></defs><rect width='120' height='68' fill='url(%23bg)'/><g opacity='0.9'><circle cx='60' cy='8' r='1.5' fill='%23ff5599'/><circle cx='56' cy='16' r='0.8' fill='%2329d4ff'/><circle cx='64' cy='14' r='0.8' fill='%2329d4ff'/><circle cx='52' cy='24' r='0.7' fill='%2329d4ff'/><circle cx='68' cy='22' r='0.7' fill='%2329d4ff'/><circle cx='48' cy='32' r='0.6' fill='%2329d4ff'/><circle cx='72' cy='30' r='0.6' fill='%2329d4ff'/><circle cx='44' cy='40' r='0.5' fill='%2329d4ff'/><circle cx='76' cy='38' r='0.5' fill='%2329d4ff'/><circle cx='40' cy='48' r='0.5' fill='%2329d4ff'/><circle cx='80' cy='46' r='0.5' fill='%2329d4ff'/><circle cx='36' cy='56' r='0.4' fill='%2329d4ff'/><circle cx='84' cy='54' r='0.4' fill='%2329d4ff'/></g><ellipse cx='60' cy='62' rx='36' ry='3' fill='none' stroke='%234060ff' stroke-width='0.5' opacity='0.6'/><ellipse cx='60' cy='62' rx='28' ry='2.5' fill='none' stroke='%234060ff' stroke-width='0.5' opacity='0.5'/><circle cx='15' cy='12' r='1' fill='%23fff' opacity='0.7'/><circle cx='105' cy='20' r='0.8' fill='%23fff' opacity='0.6'/><circle cx='90' cy='8' r='0.6' fill='%23fff' opacity='0.5'/></svg>",
+  "params": [
+    { "key": "treePoints", "type": "range", "label": "树粒子数量", "min": 5000, "max": 50000, "default": 50000, "step": 5000, "unit": "个" },
+    { "key": "rotationSpeed", "type": "range", "label": "旋转速度", "min": 0.001, "max": 0.012, "default": 0.0045, "step": 0.0005, "unit": "" },
+    { "key": "displayText", "type": "text", "label": "显示文字", "default": "a cong zhizuo" },
+    { "key": "snowCount", "type": "range", "label": "雪花数量", "min": 0, "max": 20, "default": 10, "step": 1, "unit": "片" }
+  ]
+}
+</script>
+<style>
+:root {
+  --tree-points: 50000;
+  --rotation-speed: 0.0045;
+  --display-text: "a cong zhizuo";
+  --snow-count: 10;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+body {
+  font-family: "Monotype Corsiva", "Brush Script MT", "STXingkai", cursive;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+#displayText {
+  position: fixed;
+  left: 40px;
+  top: 33%;
+  z-index: 2;
+  color: #fff;
+  font-size: 2.8em;
+  font-weight: normal;
+  text-shadow: 0 0 12px rgba(80, 160, 255, 0.6), 0 0 24px rgba(40, 120, 255, 0.3);
+  pointer-events: none;
+  white-space: nowrap;
+  letter-spacing: 1px;
+}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="displayText">a cong zhizuo</div>
+<script>
+(function() {
+  'use strict';
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const textEl = document.getElementById('displayText');
+
+  // ================== 参数读取 ==================
+  function readParam(key, fallback) {
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--' + key).trim();
+    if (!v) return fallback;
+    if (typeof fallback === 'number') return parseFloat(v) || fallback;
+    return v.replace(/^["']|["']$/g, '');
+  }
+
+  let TREE_POINTS, ROTATION_SPEED, DISPLAY_TEXT, SNOW2D_POINTS;
+  let WIDTH, HEIGHT;
+
+  function loadParams() {
+    TREE_POINTS = readParam('tree-points', 50000);
+    ROTATION_SPEED = readParam('rotation-speed', 0.0045);
+    DISPLAY_TEXT = readParam('display-text', 'a cong zhizuo');
+    SNOW2D_POINTS = readParam('snow-count', 10);
+    textEl.textContent = DISPLAY_TEXT;
+  }
+
+  // ================== 全局常量（忠实还原Python原版） ==================
+  const TAU = Math.PI * 2;
+  const CAM_DIST = 13;
+  const CAM_HEIGHT = 6.0;
+  const PITCH = -0.25;
+  const TREE_HEIGHT = 12.0;
+  const COS_PITCH = Math.cos(PITCH);
+  const SIN_PITCH = Math.sin(PITCH);
+  const GROUND_POINTS = 4000;
+  const STAR_POINTS = 1200;
+  const HEART_POINTS = 1000;
+
+  // ================== 粒子数据（扁平Float32Array，每粒子6元素: x,y,z,r,g,b） ==================
+  let treePts, groundPts, starPts, heartPts, snow2d;
+
+  // ================== ImageData渲染缓冲 ==================
+  let imgData = null;
+  let pixView = null; // Uint32Array视图，直接写像素
+  let renderW = 0, renderH = 0;
+  const MAX_RENDER_PIXELS = 1920 * 1080; // 限制最大渲染分辨率
+
+  // ================== 桶排序缓冲 ==================
+  const NUM_BUCKETS = 48;
+  let bucketBuffers; // 每桶: Float32Array [sx, sy, size, r, g, b]
+  let bucketCounts;  // 每桶粒子数
+  let bucketCapacities;
+
+  function ensureBuckets(maxParticles) {
+    if (!bucketBuffers) {
+      bucketBuffers = new Array(NUM_BUCKETS);
+      bucketCounts = new Int32Array(NUM_BUCKETS);
+      bucketCapacities = new Int32Array(NUM_BUCKETS);
+    }
+    const perBucket = Math.ceil(maxParticles / NUM_BUCKETS * 1.3) + 16;
+    for (let i = 0; i < NUM_BUCKETS; i++) {
+      if (bucketCapacities[i] < perBucket) {
+        bucketBuffers[i] = new Float32Array(perBucket * 6);
+        bucketCapacities[i] = perBucket;
+      }
+    }
+  }
+
+  // ================== 高斯随机数 ==================
+  function randomGauss() {
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
+  }
+
+  // ================== 生成圣诞树粒子（忠实还原gen_tree_points） ==================
+  function genTreePoints() {
+    const pts = new Float32Array(TREE_POINTS * 6);
+    const loops = 9;
+    const spiralN = Math.floor(TREE_POINTS * 0.7);
+    const fillN = TREE_POINTS - spiralN;
+    let idx = 0;
+
+    // 70% 螺旋灯带
+    for (let i = 0; i < spiralN; i++) {
+      const u = Math.random();
+      const h = Math.pow(u, 1.6);
+      const y = TREE_HEIGHT * h + 0.2;
+
+      let baseR = Math.pow(1 - h, 1.1) * 3.2;
+      const branchWave = Math.max(0, Math.sin((h * 5.8 + 0.15) * TAU));
+      baseR *= 1.0 + 0.65 * branchWave;
+
+      const t = u * loops * TAU;
+      const angle = t + (Math.random() - 0.5) * 0.44;
+      const r = baseR * (0.85 + Math.random() * 0.23);
+
+      pts[idx]     = Math.cos(angle) * r;          // x
+      pts[idx + 1] = y;                             // y
+      pts[idx + 2] = Math.sin(angle) * r;          // z
+
+      let midBoost = 1.0 - Math.abs(h - 0.55) * 1.5;
+      if (midBoost < 0.15) midBoost = 0.15;
+      const baseG = 155 + (90 * midBoost) | 0;
+      const baseB = 185 + (70 * midBoost) | 0;
+
+      let cg = Math.min(255, baseG + (Math.random() * 36 - 15) | 0);
+      let cb = Math.min(255, baseB + (Math.random() * 50 - 15) | 0);
+
+      if (Math.random() < 0.08) {
+        cg = 255 - (Math.random() * 36) | 0;
+        cb = 230 + (Math.random() * 26) | 0;
+      }
+
+      pts[idx + 3] = 255;  // r
+      pts[idx + 4] = cg;   // g
+      pts[idx + 5] = cb;   // b
+      idx += 6;
+    }
+
+    // 30% 随机填充
+    for (let i = 0; i < fillN; i++) {
+      const h = Math.pow(Math.random(), 1.9);
+      const y = TREE_HEIGHT * h + 0.2 + (Math.random() - 0.5) * 0.16;
+
+      let baseR = Math.pow(1 - h, 1.1) * 4.3;
+      const branchWave = Math.max(0, Math.sin((h * 5.8 + 0.15) * TAU));
+      baseR *= 1.0 + 0.65 * branchWave;
+
+      const r = baseR * Math.sqrt(Math.random());
+      const angle = Math.random() * TAU;
+
+      pts[idx]     = Math.cos(angle) * r + (Math.random() - 0.5) * 0.16;
+      pts[idx + 1] = y;
+      pts[idx + 2] = Math.sin(angle) * r + (Math.random() - 0.5) * 0.16;
+
+      const cg = 165 + (Math.random() * 61) | 0;
+      const cb = 190 + (Math.random() * 61) | 0;
+      pts[idx + 3] = 255;
+      pts[idx + 4] = cg;
+      pts[idx + 5] = cb;
+      idx += 6;
+    }
+
+    return pts;
+  }
+
+  // ================== 地面光环（忠实还原gen_ground_points） ==================
+  function genGroundPoints() {
+    const pts = new Float32Array(GROUND_POINTS * 6);
+    const rings = [4.6, 6.0, 7.4, 8.8, 10.2, 11.4];
+    for (let i = 0; i < GROUND_POINTS; i++) {
+      const ring = rings[Math.floor(Math.random() * rings.length)];
+      const r = ring + randomGauss() * 0.3;
+      const theta = Math.random() * TAU;
+      const idx = i * 6;
+      pts[idx]     = Math.cos(theta) * r;
+      pts[idx + 1] = -0.25;
+      pts[idx + 2] = Math.sin(theta) * r;
+      let c;
+      if (Math.random() < 0.15) c = 235 + (Math.random() * 21) | 0;
+      else c = 190 + (Math.random() * 46) | 0;
+      pts[idx + 3] = c;
+      pts[idx + 4] = c;
+      pts[idx + 5] = 255;
+    }
+    return pts;
+  }
+
+  // ================== 空中星点（忠实还原gen_star_points） ==================
+  function genStarPoints() {
+    const pts = new Float32Array(STAR_POINTS * 6);
+    for (let i = 0; i < STAR_POINTS; i++) {
+      const idx = i * 6;
+      pts[idx]     = (Math.random() - 0.5) * 36;
+      pts[idx + 1] = 3 + Math.random() * 15;
+      pts[idx + 2] = (Math.random() - 0.5) * 36;
+      const base = 215 + (Math.random() * 41) | 0;
+      pts[idx + 3] = base;
+      pts[idx + 4] = base;
+      pts[idx + 5] = 255;
+    }
+    return pts;
+  }
+
+  // ================== 树顶3D爱心（忠实还原gen_heart_points） ==================
+  function genHeartPoints() {
+    const pts = new Float32Array(HEART_POINTS * 6);
+    const scale = 0.9;
+    const topY = TREE_HEIGHT + 0.05;
+    let count = 0;
+
+    while (count < HEART_POINTS) {
+      const x = (Math.random() - 0.5) * 2.6;
+      const y = (Math.random() - 0.5) * 2.8;
+
+      const f = Math.pow(x * x + y * y - 1.0, 3) - x * x * Math.pow(y, 3);
+
+      if (f <= 0) {
+        const idx = count * 6;
+        pts[idx]     = x * scale * 0.8;
+        pts[idx + 1] = topY + (y + 1.0) * scale * 0.5;
+        pts[idx + 2] = (Math.random() - 0.5) * 0.36;
+
+        const dist = Math.sqrt(x * x + y * y);
+        let factor = 1.15 - 0.5 * dist;
+        if (factor < 0.35) factor = 0.35;
+
+        let g = (130 * factor + 80) | 0;
+        let b = (190 * factor + 70) | 0;
+        if (g < 120) g = 120; if (g > 255) g = 255;
+        if (b < 120) b = 120; if (b > 255) b = 255;
+
+        pts[idx + 3] = 255;
+        pts[idx + 4] = g;
+        pts[idx + 5] = b;
+        count++;
+      }
+    }
+    return pts;
+  }
+
+  // ================== 前景大雪花（忠实还原init_snow2d） ==================
+  function initSnow2d() {
+    const flakes = [];
+    for (let i = 0; i < SNOW2D_POINTS; i++) {
+      flakes.push(createFlake(true));
+    }
+    return flakes;
+  }
+
+  function createFlake(initial) {
+    const x = Math.random() * renderW;
+    const y = initial ? Math.random() * renderH : -(10 + Math.random() * 70);
+    const radius = 10 + Math.random() * 6;
+    const speed = 30 + Math.random() * 15;
+    const travel = renderH + 80 - y;
+    const life = travel / speed;
+    return [x, y, radius, speed, life, life];
+  }
+
+  function updateSnow2d(dt) {
+    for (let i = 0; i < snow2d.length; i++) {
+      const f = snow2d[i];
+      f[1] += f[3] * dt;
+      f[4] -= dt;
+      if (f[4] <= 0 || f[1] > renderH + 50) {
+        snow2d[i] = createFlake(false);
+      }
+    }
+  }
+
+  function drawSnow2d() {
+    for (let i = 0; i < snow2d.length; i++) {
+      const f = snow2d[i];
+      const x = f[0], y = f[1], r = f[2], life = f[4], maxLife = f[5];
+      if (maxLife <= 0) continue;
+
+      const phase = life / maxLife;
+      let alpha = phase > 0.3 ? 255 : (255 * (phase / 0.3)) | 0;
+      if (alpha < 0) alpha = 0;
+      if (alpha > 255) alpha = 255;
+
+      const cx = x | 0, cy = y | 0;
+      const r1 = Math.max(1, (r * 1.3) | 0);
+      const r2 = Math.max(1, (r * 1.0) | 0);
+      const r3 = Math.max(1, (r * 0.75) | 0);
+      const r4 = Math.max(1, (r * 0.55) | 0);
+      const r5 = Math.max(1, (r * 0.45) | 0);
+
+      const a1 = (alpha / 20) | 0;
+      const a2 = (alpha / 12) | 0;
+      const a3 = (alpha / 6) | 0;
+      const a4 = (alpha / 3) | 0;
+
+      // 多层光晕（忠实还原draw_snow2d的alpha叠加）
+      if (a1 > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (a1/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r1, 0, TAU); ctx.fill(); }
+      if (a2 > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (a2/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r2, 0, TAU); ctx.fill(); }
+      if (a3 > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (a3/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r3, 0, TAU); ctx.fill(); }
+      if (a4 > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (a4/255).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r4, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = 'rgba(255,255,255,' + (alpha/255).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(cx, cy, r5, 0, TAU); ctx.fill();
+    }
+  }
+
+  // ================== 3D投影 + 桶排序 + ImageData绘制 ==================
+  // 深度范围：粒子z范围约[-18,18]，加上CAM_DIST=13，zp范围约[1,32]
+  const DEPTH_MIN = 1.0;
+  const DEPTH_MAX = 34.0;
+  const DEPTH_RANGE = DEPTH_MAX - DEPTH_MIN;
+  const BUCKET_INV = NUM_BUCKETS / DEPTH_RANGE;
+
+  function projectAndRender(angle) {
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const focal = renderH * 0.63;
+    const halfW = renderW * 0.5;
+    const halfH = renderH * 0.5;
+    const w = renderW, h = renderH;
+
+    // 清空像素缓冲为黑色
+    pixView.fill(0xFF000000);
+
+    // 重置桶
+    for (let i = 0; i < NUM_BUCKETS; i++) bucketCounts[i] = 0;
+
+    // 投影所有粒子到桶
+    const sources = [treePts, groundPts, starPts, heartPts];
+    for (let s = 0; s < sources.length; s++) {
+      const arr = sources[s];
+      const len = arr.length;
+      for (let i = 0; i < len; i += 6) {
+        const x = arr[i], y = arr[i + 1], z = arr[i + 2];
+        const cr = arr[i + 3], cg = arr[i + 4], cb = arr[i + 5];
+
+        // 旋转
+        const xz = x * cosA - z * sinA;
+        const zz = x * sinA + z * cosA;
+
+        // 俯视
+        const yp = y * COS_PITCH - zz * SIN_PITCH;
+        const zpRaw = y * SIN_PITCH + zz * COS_PITCH;
+
+        const zp = zpRaw + CAM_DIST;
+        const ypAdj = yp - CAM_HEIGHT;
+
+        if (zp <= 0.1) continue;
+
+        const f = focal / zp;
+        const sx = (halfW + xz * f) | 0;
+        const sy = (halfH - ypAdj * f) | 0;
+
+        if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+
+        // 粒子大小（忠实原版: size = max(1, int(3.6 - depth * 0.13))）
+        let size = (3.6 - zp * 0.13) | 0;
+        if (size < 1) size = 1;
+
+        // 深度桶（远→近 = 高桶号→低桶号）
+        let bucketIdx = ((zp - DEPTH_MIN) * BUCKET_INV) | 0;
+        if (bucketIdx < 0) bucketIdx = 0;
+        if (bucketIdx >= NUM_BUCKETS) bucketIdx = NUM_BUCKETS - 1;
+
+        const bCnt = bucketCounts[bucketIdx];
+        const bCap = bucketCapacities[bucketIdx];
+        if (bCnt < bCap) {
+          const off = bCnt * 6;
+          bucketBuffers[bucketIdx][off]     = sx;
+          bucketBuffers[bucketIdx][off + 1] = sy;
+          bucketBuffers[bucketIdx][off + 2] = size;
+          bucketBuffers[bucketIdx][off + 3] = cr;
+          bucketBuffers[bucketIdx][off + 4] = cg;
+          bucketBuffers[bucketIdx][off + 5] = cb;
+          bucketCounts[bucketIdx] = bCnt + 1;
+        }
+      }
+    }
+
+    // 从远到近绘制（高桶号先画，近的低桶号后画覆盖）
+    for (let b = NUM_BUCKETS - 1; b >= 0; b--) {
+      const cnt = bucketCounts[b];
+      if (cnt === 0) continue;
+      const buf = bucketBuffers[b];
+      for (let i = 0; i < cnt; i++) {
+        const off = i * 6;
+        const sx = buf[off] | 0;
+        const sy = buf[off + 1] | 0;
+        const size = buf[off + 2] | 0;
+        const r = buf[off + 3] | 0;
+        const g = buf[off + 4] | 0;
+        const bl = buf[off + 5] | 0;
+
+        // 直接写像素（小端序: ABGR = 0xFF_BB_GG_RR）
+        const color = 0xFF000000 | (bl << 16) | (g << 8) | r;
+        const baseIdx = sy * w + sx;
+
+        if (size <= 1) {
+          if (baseIdx >= 0 && baseIdx < pixView.length) pixView[baseIdx] = color;
+        } else if (size === 2) {
+          // 3x3
+          for (let dy = -1; dy <= 1; dy++) {
+            const row = (sy + dy) * w;
+            if (sy + dy < 0 || sy + dy >= h) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const px = sx + dx;
+              if (px < 0 || px >= w) continue;
+              pixView[row + px] = color;
+            }
+          }
+        } else {
+          // size x size
+          const half = size >> 1;
+          for (let dy = -half; dy <= half; dy++) {
+            const py = sy + dy;
+            if (py < 0 || py >= h) continue;
+            const row = py * w;
+            for (let dx = -half; dx <= half; dx++) {
+              const px = sx + dx;
+              if (px < 0 || px >= w) continue;
+              pixView[row + px] = color;
+            }
+          }
+        }
+      }
+    }
+
+    // 一次性输出到Canvas
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  // ================== 初始化 ==================
+  function resize() {
+    const dw = window.innerWidth;
+    const dh = window.innerHeight;
+    // 限制渲染分辨率以保证性能
+    let scale = 1;
+    const pixels = dw * dh;
+    if (pixels > MAX_RENDER_PIXELS) {
+      scale = Math.sqrt(MAX_RENDER_PIXELS / pixels);
+    }
+    renderW = Math.floor(dw * scale);
+    renderH = Math.floor(dh * scale);
+    // 确保偶数
+    if (renderW & 1) renderW++;
+    if (renderH & 1) renderH++;
+
+    canvas.width = renderW;
+    canvas.height = renderH;
+    canvas.style.width = dw + 'px';
+    canvas.style.height = dh + 'px';
+
+    // 创建ImageData
+    imgData = ctx.createImageData(renderW, renderH);
+    pixView = new Uint32Array(imgData.data.buffer);
+  }
+
+  function init() {
+    loadParams();
+    resize();
+    treePts = genTreePoints();
+    groundPts = genGroundPoints();
+    starPts = genStarPoints();
+    heartPts = genHeartPoints();
+    snow2d = initSnow2d();
+    const totalParticles = TREE_POINTS + GROUND_POINTS + STAR_POINTS + HEART_POINTS;
+    ensureBuckets(totalParticles);
+  }
+
+  // ================== 主循环 ==================
+  let angle = 0;
+  let lastTime = 0;
+
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    updateSnow2d(dt);
+    projectAndRender(angle);
+    drawSnow2d();
+
+    angle += ROTATION_SPEED;
+    requestAnimationFrame(loop);
+  }
+
+  // ================== 启动 ==================
+  init();
+
+  let resizeTimer;
+  window.addEventListener('resize', function() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function() {
+      resize();
+      snow2d = initSnow2d();
+    }, 200);
+  });
+
+  // 监听参数变化
+  const styleObserver = new MutationObserver(function() {
+    const oldTree = TREE_POINTS;
+    const oldSnow = SNOW2D_POINTS;
+    loadParams();
+    if (TREE_POINTS !== oldTree) {
+      treePts = genTreePoints();
+      const totalParticles = TREE_POINTS + GROUND_POINTS + STAR_POINTS + HEART_POINTS;
+      ensureBuckets(totalParticles);
+    }
+    if (SNOW2D_POINTS !== oldSnow) {
+      snow2d = initSnow2d();
+    }
+  });
+  styleObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
