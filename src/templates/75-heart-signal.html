@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>李峋同款跳动爱心</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "跳动爱心(李峋同款)",
+  "category": "情感",
+  "description": "忠实还原GitHub Jaredopz/Heart的Python粒子爱心代码。心形参数方程+多层扩散光晕+跳动周期曲线+玫瑰粉/紫色高光粒子，numpy算法精确翻译为Canvas ImageData像素渲染",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%23000'/><path d='M60 34 C52 22 44 22 40 28 C36 34 40 42 60 52 C80 42 84 34 80 28 C76 22 68 22 60 34Z' fill='%23e46464' opacity='.9'/><circle cx='48' cy='28' r='1' fill='%23b457c8' opacity='.8'/><circle cx='72' cy='30' r='1' fill='%23e48c8c' opacity='.7'/><circle cx='55' cy='24' r='0.8' fill='%23e46464' opacity='.6'/><circle cx='65' cy='25' r='0.8' fill='%23b457c8' opacity='.5'/></svg>",
+  "params": [
+    { "key": "scale", "type": "range", "label": "缩放比例", "min": 5, "max": 20, "default": 10 },
+    { "key": "seedPoints", "type": "range", "label": "粒子密度", "min": 500, "max": 3000, "default": 2000 },
+    { "key": "shape", "type": "select", "label": "形状", "default": "heart", "options": [{"value":"heart","label":"爱心"},{"value":"butterfly","label":"蝴蝶"}] }
+  ]
+}
+</script>
+<style>
+:root {
+  --scale: 10;
+  --seed-points: 2000;
+  --shape: heart;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body { background: #000; touch-action: none; }
+#canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) { return getComputedStyle(root).getPropertyValue(name).trim(); }
+  var SCALE = Math.max(5, Math.min(20, parseFloat(cssVar('--scale')) || 10));
+  var SEED_POINTS = Math.max(500, Math.min(3000, parseInt(cssVar('--seed-points'), 10) || 2000));
+  var SHAPE = cssVar('--shape') || 'heart';
+
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+  var DPR = 1; // ImageData 需要像素精确，不用DPR
+  var W, H, CX, CY;
+  var imgData;
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    CX = W / 2;
+    CY = H / 2;
+    imgData = ctx.createImageData(W, H);
+  }
+  resize();
+
+  // ===== 确定性 PRNG (模拟 numpy.random.seed) =====
+  var rngState = 5201314;
+  function seedRandom(s) { rngState = s; }
+  function rand() {
+    // xorshift32
+    rngState ^= rngState << 13; rngState >>>= 0;
+    rngState ^= rngState >> 17;
+    rngState ^= rngState << 5; rngState >>>= 0;
+    return rngState / 0xFFFFFFFF;
+  }
+  function randUniform(a, b) { return a + rand() * (b - a); }
+  function randNormal() {
+    // Box-Muller
+    var u = rand() || 1e-10, v = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  function randChoice(arr, p) {
+    var r = rand();
+    var cum = 0;
+    for (var i = 0; i < p.length; i++) {
+      cum += p[i];
+      if (r < cum) return arr[i];
+    }
+    return arr[arr.length - 1];
+  }
+
+  // ===== 忠实还原 heart.py 的 HeartSignal 类 =====
+  // 来源: https://github.com/Jaredopz/Heart
+
+  var FRAME_NUM = 30;
+  var frameIdx = 0;
+
+  // curve(x, x_num) — 跳动周期曲线
+  function curve(x, xNum) {
+    return Math.cos(x / xNum * 2 * Math.PI);
+  }
+
+  // heart_function(t, frame_idx, scale) — 心形参数方程
+  function heartFunc(t, frameIdxVal, scale) {
+    var trans = 3 - (1 + curve(frameIdxVal, FRAME_NUM)) * 0.5;
+
+    var sinT = Math.sin(t);
+    var x = 15 * sinT * sinT * sinT;
+
+    // 翻转 x > 0 部分的图形到3、4象限
+    var tt = t;
+    if (Math.PI < t && t < 2 * Math.PI) tt = 2 * Math.PI - t;
+
+    var y = -(14 * Math.cos(tt) - 4 * Math.cos(2 * tt) - 2 * Math.cos(3 * tt) - Math.cos(trans * tt));
+
+    // 删除稠密部分 (ign_area = 0.15)
+    var ignArea = 0.15;
+    if (x > -ignArea && x < ignArea) {
+      if (rand() > 0.32) return null; // 删除
+    }
+
+    // 放大 + 移到画布中央
+    x = x * scale + CX;
+    y = y * scale + CY;
+
+    return [Math.round(x), Math.round(y)];
+  }
+
+  // butterfly_function(t, frame_idx, scale) — 蝴蝶曲线
+  function butterflyFunc(t, frameIdxVal, scale) {
+    t = t * Math.PI;
+    var p = Math.exp(Math.sin(t)) - 2.5 * Math.cos(4 * t) + Math.pow(Math.sin(t), 5);
+    var x = p * Math.cos(t);
+    var y = -p * Math.sin(t);
+    x = x * scale + CX;
+    y = y * scale + CY;
+    return [Math.round(x), Math.round(y)];
+  }
+
+  // shrink(x, y, ratio, offset, distFunc) — 带随机位移的抖动
+  function shrink(px, py, ratio, offset, distFunc) {
+    var x_ = px - CX;
+    var y_ = py - CY;
+    var force = 1 / (Math.pow(x_ * x_ + y_ * y_, 0.5) + 1e-30);
+    var dx = ratio * force * x_;
+    var dy = ratio * force * y_;
+
+    if (distFunc === 'norm') {
+      dx += offset * randNormal();
+      dy += offset * randNormal();
+    } else {
+      dx += randUniform(-offset, offset);
+      dy += randUniform(-offset, offset);
+    }
+
+    return [px - dx, py - dy];
+  }
+
+  // scatter(x, y, alpha, beta) — 随机内部扩散
+  function scatter(px, py, alpha, beta) {
+    var ratioX = -beta * Math.log(rand() * alpha);
+    var ratioY = -beta * Math.log(rand() * alpha);
+    var dx = ratioX * (px - CX);
+    var dy = ratioY * (py - CY);
+    return [px - dx, py - dy];
+  }
+
+  // 颜色 (忠实还原 Python 代码)
+  var ROSE_PINK = [228, 100, 100];
+  var PURPLE = [180, 87, 200];
+  var LIGHT_PINK = [228, 140, 140];
+
+  // gen_points(frame_idx, shapeFunc) — 生成一帧的所有粒子
+  function genPoints(frameIdxVal, shapeFunc) {
+    var cy = curve(frameIdxVal, FRAME_NUM);
+    var ratio = 10 * cy;
+    var points = []; // {x, y, size, tag}
+
+    // 种子点
+    var seedT = [];
+    for (var i = 0; i < SEED_POINTS; i++) {
+      seedT.push(i / SEED_POINTS * 2 * Math.PI);
+    }
+
+    // 主图形
+    var seedXY = [];
+    for (var i = 0; i < seedT.length; i++) {
+      var pt = shapeFunc(seedT[i], frameIdxVal, SCALE);
+      if (pt) seedXY.push(pt);
+    }
+
+    // 主图 shrink
+    for (var i = 0; i < seedXY.length; i++) {
+      var shrunk = shrink(seedXY[i][0], seedXY[i][1], ratio, 2, 'uniform');
+      var size = randChoice([1, 2], [0.5, 0.5]);
+      points.push({ x: shrunk[0], y: shrunk[1], size: size, tag: 1 });
+    }
+
+    // 多层次扩散 (6层, beta 从 0.05 到 0.2)
+    var betas = [];
+    for (var i = 0; i < 6; i++) betas.push(0.05 + i * (0.2 - 0.05) / 5);
+
+    for (var bi = 0; bi < betas.length; bi++) {
+      var beta = betas[bi];
+      var alpha = 1 - beta;
+      for (var i = 0; i < seedXY.length; i++) {
+        var scattered = scatter(seedXY[i][0], seedXY[i][1], alpha, beta);
+        var shrunk = scatter(scattered[0], scattered[1], 0, 0); // copy
+        shrunk = shrink(scattered[0], scattered[1], ratio, Math.round(beta * 15), 'uniform');
+        var size = randChoice([1, 2], [0.55 + beta, 0.45 - beta]);
+        points.push({ x: shrunk[0], y: shrunk[1], size: size, tag: 2 });
+      }
+    }
+
+    // 光晕
+    var haloRatio = Math.round(7 + 2 * Math.abs(cy));
+
+    // 基础光晕
+    for (var i = 0; i < seedT.length; i++) {
+      var pt = shapeFunc(seedT[i], frameIdxVal, SCALE + 0.9);
+      if (!pt) continue;
+      var shrunk = shrink(pt[0], pt[1], haloRatio, 18, 'uniform');
+      // delete_points: 删除中心区域50%的点
+      if (Math.abs(shrunk[0] - CX) < 20 && rand() < 0.5) continue;
+      var size = randChoice([1, 2, 3], [0.7, 0.2, 0.1]);
+      points.push({ x: shrunk[0], y: shrunk[1], size: size, tag: 6 });
+    }
+
+    // 炸裂感光晕
+    var haloNumber = Math.round(SEED_POINTS * 0.6 + SEED_POINTS * Math.abs(cy));
+    for (var i = 0; i < haloNumber; i++) {
+      var t = rand() * 2 * Math.PI;
+      var pt = shapeFunc(t, frameIdxVal, SCALE + 0.9);
+      if (!pt) continue;
+      var offset = Math.round(6 + 15 * Math.abs(cy));
+      var shrunk = shrink(pt[0], pt[1], haloRatio, offset, 'norm');
+      if (Math.abs(shrunk[0] - CX) < 20 && rand() < 0.5) continue;
+      var size = randChoice([1, 2, 3], [0.7, 0.2, 0.1]);
+      points.push({ x: shrunk[0], y: shrunk[1], size: size, tag: 6 });
+    }
+
+    // 膨胀光晕
+    var expandNum = Math.round(SEED_POINTS * 0.4);
+    for (var i = 0; i < expandNum; i++) {
+      var t = i / expandNum * 2 * Math.PI;
+      var pt = shapeFunc(t, frameIdxVal, SCALE + 0.2);
+      if (!pt) continue;
+      var shrunk = shrink(pt[0], pt[1], ratio * 2, 6, 'uniform');
+      var size = randChoice([1, 2, 3], [0.7, 0.2, 0.1]);
+      points.push({ x: shrunk[0], y: shrunk[1], size: size, tag: 6 });
+    }
+
+    return points;
+  }
+
+  // setPixel(x, y, r, g, b) — 写入像素到 ImageData
+  function setPixel(x, y, r, g, b) {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || x >= W || y < 0 || y >= H) return;
+    var idx = (y * W + x) * 4;
+    imgData.data[idx] = r;
+    imgData.data[idx + 1] = g;
+    imgData.data[idx + 2] = b;
+    imgData.data[idx + 3] = 255;
+  }
+
+  // add_points(frame, x, y, size, tag) — 忠实还原 Python 的 add_points
+  function addPoints(points) {
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      var x = Math.round(p.x), y = Math.round(p.y);
+      var size = p.size, tag = p.tag;
+
+      // 主色 rose_pink
+      setPixel(x, y, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+
+      if (size === 2) {
+        setPixel(x + 1, y, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+        setPixel(y + 1 > y ? x : x, y + 1, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]); // frame[y+size_2, x]
+        // Actually Python: frame[y, x+size_2] and frame[y+size_2, x]
+        setPixel(x + 1, y, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+        setPixel(x, y + 1, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+      }
+
+      if (size === 3) {
+        setPixel(x, y + 1, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+        setPixel(x, y - 1, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+        setPixel(x + 1, y, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+        setPixel(x - 1, y, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+        setPixel(x + 1, y + 1, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+        setPixel(x - 1, y - 1, ROSE_PINK[0], ROSE_PINK[1], ROSE_PINK[2]);
+      }
+
+      // 高光 (30% 概率)
+      if (rand() < 0.3 && tag <= 2) {
+        if (size === 2) {
+          // purple + light_pink 高光
+          setPixel(x, y, PURPLE[0], PURPLE[1], PURPLE[2]);
+          setPixel(x + 1, y + 1, LIGHT_PINK[0], LIGHT_PINK[1], LIGHT_PINK[2]);
+        }
+      }
+    }
+  }
+
+  // 渲染一帧
+  function renderFrame() {
+    seedRandom(5201314); // 每帧重置随机种子 (忠实还原 Python 的 np.random.seed)
+
+    var shapeFunc = (SHAPE === 'butterfly') ? butterflyFunc : heartFunc;
+    var points = genPoints(frameIdx, shapeFunc);
+
+    // 清空 ImageData
+    for (var i = 0; i < imgData.data.length; i += 4) {
+      imgData.data[i] = 0;
+      imgData.data[i + 1] = 0;
+      imgData.data[i + 2] = 0;
+      imgData.data[i + 3] = 255;
+    }
+
+    // 绘制粒子
+    addPoints(points);
+
+    // 输出到 canvas
+    ctx.putImageData(imgData, 0, 0);
+
+    // 下一帧
+    frameIdx = (frameIdx + 1) % FRAME_NUM;
+  }
+
+  // 动画循环 (~50ms per frame = 20fps, 接近 Python 的 wait=50ms)
+  var lastFrame = 0;
+  function animate(ts) {
+    if (ts - lastFrame >= 50) { // 50ms ≈ 1.5s/30frames
+      renderFrame();
+      lastFrame = ts;
+    }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+
+  window.addEventListener('resize', function () {
+    resize();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Turtle樱花树</title>
+<script type="application/json" class="effect-meta">
+{
+  "name": "Turtle樱花树",
+  "category": "自然",
+  "description": "忠实还原Gitee热门Python Turtle樱花树代码。递归分形树干从赭色到淡珊瑚色渐变，200片花瓣随机飘落，小麦色背景营造日式春日氛围",
+  "previewSvg": "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='68'><rect width='120' height='68' fill='%23f5deb3'/><path d='M60 68 L60 40 M60 50 L50 35 M60 50 L70 36 M60 45 L52 30 M60 45 L68 30 M60 40 L55 25 M60 40 L65 25' stroke='%23a0522d' stroke-width='1.2' fill='none'/><circle cx='50' cy='35' r='2' fill='%23f08080' opacity='.8'/><circle cx='70' cy='36' r='2' fill='%23f08080' opacity='.7'/><circle cx='52' cy='30' r='1.5' fill='%23fffafa' opacity='.9'/><circle cx='68' cy='30' r='1.5' fill='%23f08080' opacity='.8'/><circle cx='55' cy='25' r='1' fill='%23fffafa' opacity='.7'/><circle cx='65' cy='25' r='1' fill='%23f08080' opacity='.6'/><circle cx='20' cy='50' r='1' fill='%23f08080' opacity='.5'/><circle cx='95' cy='45' r='1' fill='%23fffafa' opacity='.4'/><circle cx='35' cy='60' r='0.8' fill='%23f08080' opacity='.4'/></svg>",
+  "params": [
+    { "key": "branchLen", "type": "range", "label": "树枝长度", "min": 40, "max": 80, "default": 60 },
+    { "key": "petalCount", "type": "range", "label": "花瓣数量", "min": 50, "max": 300, "default": 200 },
+    { "key": "bgColor", "type": "color", "label": "背景色", "default": "#f5deb3" }
+  ]
+}
+</script>
+<style>
+:root {
+  --branch-len: 60;
+  --petal-count: 200;
+  --bg-color: #f5deb3;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  background: var(--bg-color);
+  touch-action: none;
+}
+#canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  function cssVar(name) {
+    return getComputedStyle(root).getPropertyValue(name).trim();
+  }
+  var BRANCH_LEN = Math.max(40, Math.min(80, parseInt(cssVar('--branch-len'), 10) || 60));
+  var PETAL_COUNT = Math.max(50, Math.min(300, parseInt(cssVar('--petal-count'), 10) || 200));
+  var BG_COLOR = cssVar('--bg-color') || '#f5deb3';
+
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+  var DPR = Math.min(2, window.devicePixelRatio || 1);
+  var W, H;
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resize();
+
+  // ===== Turtle 模拟器 =====
+  // 忠实还原 Python turtle 模块的坐标系：原点在中心，y轴向上
+  var turtleX, turtleY, turtleHeading, turtlePen, turtleColor, turtleSize;
+  var fillStack = [];
+
+  function turtleReset() {
+    turtleX = 0;
+    turtleY = 0;
+    turtleHeading = 0; // 0=东
+    turtlePen = false;
+    turtleColor = 'black';
+    turtleSize = 1;
+    fillStack = [];
+  }
+
+  // 坐标转换：turtle坐标 → canvas像素坐标
+  function toCanvas(x, y) {
+    return [W / 2 + x, H / 2 - y];
+  }
+
+  function setHeading(a) { turtleHeading = a; }
+  function penColor(c) { turtleColor = c; }
+  function penSize(s) { turtleSize = s; }
+  function penUp() { turtlePen = false; }
+  function penDown() { turtlePen = true; }
+  function go(x, y) {
+    if (turtlePen) {
+      var p0 = toCanvas(turtleX, turtleY);
+      var p1 = toCanvas(x, y);
+      ctx.strokeStyle = turtleColor;
+      ctx.lineWidth = turtleSize;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p0[0], p0[1]);
+      ctx.lineTo(p1[0], p1[1]);
+      ctx.stroke();
+      if (fillStack.length > 0) {
+        fillStack[fillStack.length - 1].push([p1[0], p1[1]]);
+      }
+    }
+    turtleX = x;
+    turtleY = y;
+  }
+  function forward(d) {
+    var rad = turtleHeading * Math.PI / 180;
+    go(turtleX + d * Math.cos(rad), turtleY + d * Math.sin(rad));
+  }
+  function turnRight(a) { turtleHeading -= a; }
+  function turnLeft(a) { turtleHeading += a; }
+
+  function circleArc(radius, extent) {
+    // Python turtle circle: radius>0 逆时针(左转), radius<0 顺时针(右转)
+    if (!extent) extent = 360;
+    var steps = Math.max(1, Math.ceil(Math.abs(extent) / 2));
+    var angleStep = extent / steps;
+    for (var i = 0; i < steps; i++) {
+      // 每步先前进一小段再转角
+      var len = 2 * Math.abs(radius) * Math.sin(Math.abs(angleStep) * Math.PI / 360);
+      if (radius > 0) {
+        forward(len);
+        turnLeft(Math.abs(angleStep));
+      } else {
+        forward(len);
+        turnRight(Math.abs(angleStep));
+      }
+    }
+  }
+
+  function beginFill(color) {
+    fillStack.push([[toCanvas(turtleX, turtleY)]]);
+    ctx.fillStyle = color;
+  }
+  function endFill() {
+    if (fillStack.length === 0) return;
+    var pts = fillStack.pop();
+    if (pts.length < 3) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // ===== 樱花树绘制 (忠实还原 sakura_tree.py) =====
+  // 原始代码来源: https://gitee.com/id2019202225/python_turtle
+
+  // 随机种子控制 (使用确定性伪随机)
+  var seedState = 12345;
+  function seedRandom(s) { seedState = s; }
+  function rand() {
+    seedState = (seedState * 1103515245 + 12345) & 0x7fffffff;
+    return seedState / 0x7fffffff;
+  }
+  function randInt(a, b) { return a + Math.floor(rand() * (b - a + 1)); }
+
+  // 画樱花的躯干(60,t) — 忠实还原 Tree 函数
+  function Tree(branch) {
+    if (branch > 3) {
+      if (8 <= branch && branch <= 12) {
+        if (randInt(0, 2) === 0) {
+          penColor('snow'); // 白
+        } else {
+          penColor('lightcoral'); // 淡珊瑚色
+        }
+        penSize(branch / 3);
+      } else if (branch < 8) {
+        if (randInt(0, 1) === 0) {
+          penColor('snow');
+        } else {
+          penColor('lightcoral');
+        }
+        penSize(branch / 2);
+      } else {
+        penColor('sienna'); // 赭色
+        penSize(branch / 10);
+      }
+      forward(branch);
+      var a = 1.5 * rand();
+      turnRight(20 * a);
+      var b = 1.5 * rand();
+      Tree(branch - 10 * b);
+      turnLeft(40 * a);
+      Tree(branch - 10 * b);
+      turnRight(20 * a);
+      penUp();
+      // backward(branch)
+      var rad = turtleHeading * Math.PI / 180;
+      go(turtleX - branch * Math.cos(rad), turtleY - branch * Math.sin(rad));
+      penDown();
+    }
+  }
+
+  // 掉落的花瓣 — 忠实还原 Petal 函数
+  function Petal(m) {
+    for (var i = 0; i < m; i++) {
+      var a = 200 - 400 * rand();
+      var b = 10 - 20 * rand();
+      penUp();
+      forward(b);
+      turnLeft(90);
+      forward(a);
+      penDown();
+      penColor('lightcoral');
+      // circle(1) — 画半径为1的圆
+      penSize(1);
+      ctx.strokeStyle = 'lightcoral';
+      ctx.lineWidth = 1;
+      var cx = toCanvas(turtleX, turtleY);
+      ctx.beginPath();
+      ctx.arc(cx[0], cx[1], 1, 0, Math.PI * 2);
+      ctx.stroke();
+      // 填充花瓣
+      ctx.fillStyle = 'lightcoral';
+      ctx.fill();
+      penUp();
+      // backward(a)
+      var rad = turtleHeading * Math.PI / 180;
+      go(turtleX - a * Math.cos(rad), turtleY - a * Math.sin(rad));
+      turnRight(90);
+      // backward(b)
+      go(turtleX - b * Math.cos(rad), turtleY - b * Math.sin(rad));
+      penDown();
+    }
+  }
+
+  // draw() — 忠实还原原始代码
+  function draw() {
+    // 清空背景
+    ctx.fillStyle = BG_COLOR;
+    ctx.fillRect(0, 0, W, H);
+
+    turtleReset();
+    // t.hideturtle()
+    // t.getscreen().tracer(5, 0)
+    // w.screensize(bg='wheat')
+    // t.left(90) — 面向上方
+    turnLeft(90);
+    // t.up()
+    penUp();
+    // t.backward(150) — 向下移动150像素 (因为朝上，backward就是向下)
+    var rad = turtleHeading * Math.PI / 180;
+    go(turtleX - 150 * Math.cos(rad), turtleY - 150 * Math.sin(rad));
+    // t.down()
+    penDown();
+    // t.color('sienna')
+    penColor('sienna');
+
+    // 画樱花的躯干
+    Tree(BRANCH_LEN);
+
+    // 掉落的花瓣
+    Petal(PETAL_COUNT);
+  }
+
+  // 绘制
+  seedRandom(42); // 确定性绘制，每次刷新一致
+  draw();
+
+  window.addEventListener('resize', function () {
+    resize();
+    seedRandom(42);
+    draw();
+  });
+})();
+</script>
+</body>
+</html>
